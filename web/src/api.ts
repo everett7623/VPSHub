@@ -1,3 +1,5 @@
+import { t } from './i18n'
+
 function csrfToken(): string {
   const m = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)
   return m ? decodeURIComponent(m[1]) : ''
@@ -14,12 +16,16 @@ export function formatApiError(err: unknown): string {
 
 let viewTokenCache: { token: string; expiresAt: number } | null = null
 
+export function clearViewTokenCache() {
+  viewTokenCache = null
+}
+
 /** Unlock (or reuse) a view-password token valid for ~2 minutes. */
 export async function unlockViewToken(password?: string): Promise<string> {
   if (viewTokenCache && viewTokenCache.expiresAt > Date.now() + 5_000) {
     return viewTokenCache.token
   }
-  const pw = password ?? window.prompt('View password') ?? ''
+  const pw = password ?? window.prompt(t('viewPassword')) ?? ''
   if (!pw) throw new Error('view password required')
   const r = await api<{ view_token: string; expires_in_sec?: number }>('/api/view-password/unlock', {
     method: 'POST', body: JSON.stringify({ password: pw }),
@@ -72,6 +78,9 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
     }
     if (body.error === 'vault_locked' || res.status === 423) {
       message = 'vault_locked'
+    }
+    if (res.status === 403 && typeof body.error === 'string' && body.error.includes('view token')) {
+      clearViewTokenCache()
     }
     const err = new Error(message) as Error & {
       status: number

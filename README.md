@@ -72,7 +72,7 @@ Binds `127.0.0.1:8080` only.
 
 ## Configuration
 
-See `config.yaml` and env overrides: `VPSHUB_LISTEN`, `VPSHUB_DATA_DIR`, `VPSHUB_SECURE_COOKIE`, `VPSHUB_WEBSSH`, `VPSHUB_MIGRATIONS`. Optional `basic_auth_user` / `basic_auth_hash` protect every route, including `/healthz`. `tls_cert` and `tls_key` turn on HTTPS.
+See `config.yaml` and env overrides: `VPSHUB_LISTEN`, `VPSHUB_DATA_DIR`, `VPSHUB_SECURE_COOKIE`, `VPSHUB_WEBSSH`, `VPSHUB_SFTP`, `VPSHUB_SMTP_PORT`, `VPSHUB_MIGRATIONS`. Optional `basic_auth_user` / `basic_auth_hash` protect every route, including `/healthz`. `tls_cert` and `tls_key` turn on HTTPS.
 
 ## Ops (中文)
 
@@ -92,6 +92,6 @@ go vet ./...
 # optional: gosec ./... && govulncheck ./...
 ```
 
-CI (`.github/workflows/ci.yml`) runs vet, tests, govulncheck, gosec, and the web build.
+CI (`.github/workflows/ci.yml`) runs vet, tests, govulncheck, gosec, and the web lint + build (`cd web && npm run lint && npm run build`).
 
-After restoring a panel backup to `vpshub.db.restored`, stop the process and run `vpshub restore-db -yes`.
+After restoring a panel backup to `vpshub.db.restored`, stop the process and run `vpshub restore-db -yes` (automatically clears stale `-wal`/`-shm` sidecars before swapping).
