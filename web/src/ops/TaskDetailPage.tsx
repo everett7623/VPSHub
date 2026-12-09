@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, apiUrl } from '../api'
 import type { VPS } from '../api'
 import { t } from '../i18n'
 import { decideTask } from '../lib/opsActions'
@@ -28,7 +28,7 @@ export function TaskDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode }
       for (const v of list ?? []) m[v.id] = v.name
       setVpsNames(m)
     }).catch(() => {})
-    const es = new EventSource(`/api/tasks/${id}/stream`, { withCredentials: true })
+    const es = new EventSource(apiUrl(`/api/tasks/${id}/stream`), { withCredentials: true })
     es.onmessage = (ev) => {
       try { setData(JSON.parse(ev.data)) } catch { /* ignore */ }
     }
@@ -79,7 +79,7 @@ export function TaskDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode }
         <Link className="btn secondary" to={`/audit?q=${encodeURIComponent(id || '')}`}>Audit</Link>
         <button className="btn secondary" onClick={async () => {
           try {
-            const res = await fetch(`/api/tasks/${id}/export`, { credentials: 'include' })
+            const res = await fetch(apiUrl(`/api/tasks/${id}/export`), { credentials: 'include' })
             if (!res.ok) { setErr('export failed'); return }
             const blob = await res.blob()
             const url = URL.createObjectURL(blob)

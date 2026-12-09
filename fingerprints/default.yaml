@@ -58,3 +58,43 @@
   units: [cloudflared.service]
   processes: [cloudflared]
   ports: []
+- name: podman
+  units: [podman.service, podman.socket]
+  processes: [podman]
+  ports: []
+- name: openresty
+  units: [openresty.service]
+  processes: [openresty]
+  ports: []
+- name: pm2
+  units: [pm2-root.service]
+  processes: [pm2]
+  ports: []
+- name: mariadb
+  units: [mariadb.service]
+  processes: [mariadbd]
+  ports: ["3306"]
+- name: node-exporter
+  units: [node_exporter.service, prometheus-node-exporter.service]
+  processes: [node_exporter]
+  ports: ["9100"]
+- name: uptime-kuma
+  units: [uptime-kuma.service]
+  processes: [uptime-kuma]
+  ports: ["3001"]
+- name: tuic
+  units: [tuic.service, tuic-server.service]
+  processes: [tuic-server]
+  ports: []
+- name: 3x-ui
+  units: [x-ui.service, 3x-ui.service]
+  processes: [x-ui]
+  ports: []
+- name: frp
+  units: [frps.service, frpc.service]
+  processes: [frps, frpc]
+  ports: []
+- name: tailscale
+  units: [tailscaled.service]
+  processes: [tailscaled]
+  ports: []

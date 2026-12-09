@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, apiUrl } from '../api'
 import { t } from '../i18n'
 import { Shell } from '../components/Shell'
 import { useMe } from '../lib/useMe'
@@ -122,7 +122,7 @@ export function BackupsPage() {
     } catch (ex) { setMsg((ex as Error).message) }
   }
   const remove = async (id: number, name: string) => {
-    if (!confirm(`Delete backup ${name}?`)) return
+    if (!confirm(t('confirmDeleteBackup').replace('{name}', name))) return
     try {
       await api(`/api/backups/${id}`, { method: 'DELETE', body: JSON.stringify({ confirm: true }) })
       setMsg(`Deleted ${name}`)
@@ -155,7 +155,7 @@ export function BackupsPage() {
                 <td className="text-xs muted">{new Date(b.created_at).toLocaleString()}</td>
                 <td className="flex flex-wrap gap-1">
                   <button className="btn secondary" onClick={async () => {
-                    const res = await fetch(`/api/backups/${b.id}/download`, { credentials: 'include' })
+                    const res = await fetch(apiUrl(`/api/backups/${b.id}/download`), { credentials: 'include' })
                     if (!res.ok) { setMsg('download failed'); return }
                     const blob = await res.blob()
                     const url = URL.createObjectURL(blob)

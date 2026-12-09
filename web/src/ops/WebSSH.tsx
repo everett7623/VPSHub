@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { api } from '../api'
+import { api, wsUrl } from '../api'
 import { csrf } from '../lib/opsActions'
 
 export function WebSSH({ id, enabled }: { id: string; enabled: boolean }) {
@@ -50,8 +50,7 @@ export function WebSSH({ id, enabled }: { id: string; enabled: boolean }) {
         term.loadAddon(fit)
         term.open(ref.current)
         fit.fit()
-        const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-        const ws = new WebSocket(`${proto}://${location.host}/api/vps/${id}/webssh`)
+        const ws = new WebSocket(wsUrl(`/api/vps/${id}/webssh`))
         ws.binaryType = 'arraybuffer'
         wsRef.current = ws
         ws.onmessage = (ev) => {

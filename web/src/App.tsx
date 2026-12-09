@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Suspense, lazy } from 'react'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { BASE_PATH, apiUrl } from './api'
 import { Shell } from './components/Shell'
 import { t } from './i18n'
 import './index.css'
@@ -8,7 +9,7 @@ import './index.css'
 const qc = new QueryClient()
 
 // Warm CSRF cookie on load (server-panel pattern)
-fetch('/api/setup/status', { credentials: 'include' }).catch(() => {})
+fetch(apiUrl('/api/setup/status'), { credentials: 'include' }).catch(() => {})
 
 const SetupPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.SetupPage })))
 const LoginPage = lazy(() => import('./pages/AuthPages').then((m) => ({ default: m.LoginPage })))
@@ -36,7 +37,7 @@ const SettingsPage = lazy(() => import('./pages/OpsAdminPages').then((m) => ({ d
 export default function App() {
   return (
     <QueryClientProvider client={qc}>
-      <BrowserRouter>
+      <BrowserRouter basename={BASE_PATH || undefined}>
         <Suspense fallback={<div className="auth-screen muted">{t('loading')}</div>}>
           <Routes>
             <Route path="/setup" element={<SetupPage />} />

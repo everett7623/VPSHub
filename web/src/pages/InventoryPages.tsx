@@ -109,7 +109,7 @@ export function ProvidersPage() {
                     catch (ex) { setMsg((ex as Error).message) }
                   }}>Private notes</button>
                   <button className="btn secondary" onClick={async () => {
-                    if (!confirm(`Delete provider ${p.name}?`)) return
+                    if (!confirm(t('confirmDeleteProvider').replace('{name}', p.name))) return
                     await api(`/api/providers/${p.id}`, { method: 'DELETE' })
                     list.refetch()
                   }}>{t('delete')}</button>
@@ -316,7 +316,7 @@ export function WebsitesPage() {
                     }
                   }}>Reveal pw</button>
                   <button className="btn secondary" onClick={async () => {
-                    if (!confirm(`Delete website ${w.name}?`)) return
+                    if (!confirm(t('confirmDeleteWebsite').replace('{name}', w.name))) return
                     await api(`/api/websites/${w.id}`, { method: 'DELETE' })
                     list.refetch()
                   }}>Delete</button>

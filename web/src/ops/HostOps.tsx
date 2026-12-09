@@ -185,8 +185,16 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
         <div className="ops-soft mb-3">
           <p className="stat-section-label !mb-1">{t('scanSummary')}</p>
           <p className="text-sm muted mb-2">
-            {[field('kernel') && `kernel ${field('kernel')}`, field('loadavg') && `load ${field('loadavg')}`, field('os_id') && `${field('os_id')} ${field('os_version')}`]
-              .filter(Boolean).join(' · ')}
+            {[
+              field('kernel') && `kernel ${field('kernel')}`,
+              field('loadavg') && `load ${field('loadavg')}`,
+              field('os_id') && `${field('os_id')} ${field('os_version')}`,
+              Number(field('cpu_cores')) > 0 && `${t('cpuCores')} ${field('cpu_cores')}`,
+              field('virt') && field('virt') !== 'unknown' && `${t('virtualization')} ${field('virt')}`,
+              field('firewall') && `${t('firewall')} ${field('firewall')}`,
+              field('timezone') && `${t('timezone')} ${field('timezone')}`,
+              Number(field('swap_total_kb')) > 0 && `${t('swap')} ${Math.round(Number(field('swap_total_kb')) / 1024)} MiB`,
+            ].filter(Boolean).join(' · ')}
           </p>
           {(needReboot || updates >= 1) && (
             <div className="settings-actions !mt-0">

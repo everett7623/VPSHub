@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, formatApiError, unlockViewToken } from '../api'
+import { api, apiUrl, formatApiError, unlockViewToken } from '../api'
 import type { Provider, VPS } from '../api'
 import { t } from '../i18n'
 import { Shell } from '../components/Shell'
@@ -185,7 +185,7 @@ export function VPSList() {
           }} />
         </label>
         <button className="btn secondary" onClick={async () => {
-          const res = await fetch('/api/vps/export', { credentials: 'include' })
+          const res = await fetch(apiUrl('/api/vps/export'), { credentials: 'include' })
           const blob = await res.blob()
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
@@ -678,7 +678,7 @@ export function VPSDetail() {
           <button className="btn secondary" onClick={() => test(false)}>Test SSH</button>
           <button className="btn secondary" onClick={runScan}>Scan</button>
           <button className="btn secondary" disabled={readOnly} onClick={async () => {
-            if (!confirm('Generate an Ed25519 key, install it, and delete the stored password?')) return
+            if (!confirm(t('confirmConvertKey'))) return
             try {
               await api(`/api/vps/${id}/convert-key`, { method: 'POST', body: JSON.stringify({ confirm: true }) })
               setMsg('Password replaced with a key')
@@ -687,7 +687,7 @@ export function VPSDetail() {
           {id && !readOnly && <DisablePasswordButton id={id} />}
           <Link className="btn secondary" to={`/vps/${id}/edit`}>Edit</Link>
           <button className="btn secondary" disabled={readOnly} onClick={async () => {
-            if (!confirm(`Soft-delete ${v.name}? You can restore it from Trash.`)) return
+            if (!confirm(t('confirmSoftDelete').replace('{name}', v.name))) return
             try {
               await api(`/api/vps/${id}`, { method: 'DELETE' })
               nav('/vps')
@@ -727,7 +727,7 @@ export function VPSDetail() {
           {v.host_key_pending && <p className="warn text-sm">Pending: {v.host_key_pending}</p>}
           {(v.host_key_fp || v.host_key_pending) && (
             <button className="btn secondary mt-2 mr-2" onClick={async () => {
-              if (!confirm('Clear pinned host key? Next SSH will require re-confirming the fingerprint.')) return
+              if (!confirm(t('confirmClearHostKey'))) return
               try {
                 await api(`/api/vps/${id}/hostkey/clear`, { method: 'POST', body: JSON.stringify({ confirm: true }) })
                 q.invalidateQueries({ queryKey: ['vps', id] })

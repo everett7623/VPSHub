@@ -1,5 +1,26 @@
 import { t } from './i18n'
 
+function readBasePath(): string {
+  if (typeof document === 'undefined') return ''
+  const raw = document.querySelector('meta[name="vpshub-base"]')?.getAttribute('content') || ''
+  const clean = raw.trim().replace(/\/+$/, '')
+  if (!clean || clean === '/') return ''
+  return clean.startsWith('/') ? clean : `/${clean}`
+}
+
+export const BASE_PATH = readBasePath()
+
+export function apiUrl(path: string): string {
+  if (/^https?:\/\//i.test(path)) return path
+  const p = path.startsWith('/') ? path : `/${path}`
+  return `${BASE_PATH}${p}`
+}
+
+export function wsUrl(path: string): string {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${proto}://${location.host}${apiUrl(path)}`
+}
+
 function csrfToken(): string {
   const m = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)
   return m ? decodeURIComponent(m[1]) : ''
@@ -61,7 +82,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
     const t = csrfToken()
     if (t) headers.set('X-CSRF-Token', t)
   }
-  const res = await fetch(path, { ...init, headers, credentials: 'include' })
+  const res = await fetch(apiUrl(path), { ...init, headers, credentials: 'include' })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const body = data as { error?: string; vps?: string }
