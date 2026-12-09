@@ -1,6 +1,8 @@
 package api
 
 import (
+	"bytes"
+	"html"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -45,9 +47,10 @@ type Server struct {
 func (s *Server) Router() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
-	r.Use(gin.Recovery(), mw.BasicAuth(s.Cfg.BasicAuthUser, s.Cfg.BasicAuthHash), mw.SecurityHeaders(), mw.BasePath(s.Cfg.BasePath), mw.CSRF(), s.accessLog())
+	basePrefix := normalizeBasePath(s.Cfg.BasePath)
+	r.Use(gin.Recovery(), mw.BasicAuth(s.Cfg.BasicAuthUser, s.Cfg.BasicAuthHash), mw.SecurityHeaders(), mw.CSRF(basePrefix), s.accessLog())
 
-	r.GET("/healthz", func(c *gin.Context) {
+	healthz := func(c *gin.Context) {
 		dbOK := true
 		if err := s.DB.Ping(); err != nil {
 			dbOK = false
@@ -55,9 +58,13 @@ func (s *Server) Router() *gin.Engine {
 		c.JSON(http.StatusOK, gin.H{
 			"ok": dbOK, "vault": s.Vault.State(), "version": Version, "db_ok": dbOK,
 		})
-	})
+	}
+	r.GET("/healthz", healthz)
+	if basePrefix != "" {
+		r.GET(basePrefix+"/healthz", healthz)
+	}
 
-	api := r.Group("/api", s.requireIPWhitelist())
+	api := r.Group(basePrefix+"/api", s.requireIPWhitelist())
 	{
 		api.GET("/setup/status", s.setupStatus)
 		api.POST("/setup", s.setup)
@@ -211,24 +218,58 @@ func (s *Server) Router() *gin.Engine {
 
 	if s.WebFS != nil {
 		fileServer := http.FileServer(http.FS(s.WebFS))
+		serveIndex := func(c *gin.Context) {
+			raw, err := fs.ReadFile(s.WebFS, "index.html")
+			if err != nil {
+				c.Status(http.StatusNotFound)
+				return
+			}
+			inject := `<base href="` + html.EscapeString(basePrefix+"/") + `" /><meta name="vpshub-base" content="` + html.EscapeString(basePrefix) + `" />`
+			out := bytes.Replace(raw, []byte("<head>"), []byte("<head>\n    "+inject), 1)
+			c.Data(http.StatusOK, "text/html; charset=utf-8", out)
+		}
 		r.NoRoute(func(c *gin.Context) {
-			if strings.HasPrefix(c.Request.URL.Path, "/api") {
+			rawPath := c.Request.URL.Path
+			if basePrefix != "" {
+				if rawPath != basePrefix && !strings.HasPrefix(rawPath, basePrefix+"/") {
+					c.Status(http.StatusNotFound)
+					return
+				}
+				rawPath = strings.TrimPrefix(rawPath, basePrefix)
+				if rawPath == "" {
+					rawPath = "/"
+				}
+			}
+			if strings.HasPrefix(rawPath, "/api") {
 				c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 				return
 			}
-			path := strings.TrimPrefix(c.Request.URL.Path, "/")
-			if path == "" {
-				path = "index.html"
-			}
-			if _, err := fs.Stat(s.WebFS, path); err != nil {
-				c.Request.URL.Path = "/"
-				fileServer.ServeHTTP(c.Writer, c.Request)
+			path := strings.TrimPrefix(rawPath, "/")
+			if path == "" || path == "index.html" {
+				serveIndex(c)
 				return
 			}
+			if _, err := fs.Stat(s.WebFS, path); err != nil {
+				serveIndex(c)
+				return
+			}
+			c.Request.URL.Path = "/" + path
 			fileServer.ServeHTTP(c.Writer, c.Request)
 		})
 	}
 	return r
+}
+
+func normalizeBasePath(p string) string {
+	p = strings.TrimSpace(p)
+	p = strings.TrimSuffix(p, "/")
+	if p == "" || p == "/" {
+		return ""
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	return p
 }
 
 func (s *Server) accessLog() gin.HandlerFunc {

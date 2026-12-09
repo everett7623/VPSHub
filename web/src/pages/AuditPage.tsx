@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, apiUrl } from '../api'
 import type { AuditEntry } from '../api'
 import { t } from '../i18n'
 import { Shell } from '../components/Shell'
@@ -104,7 +104,7 @@ export function AuditPage() {
           } catch (ex) { setChain((ex as Error).message) }
         }}>Verify chain</button>
         <button className="btn secondary" onClick={async () => {
-          const res = await fetch(`/api/audit/export?${qs.toString()}`, { credentials: 'include' })
+          const res = await fetch(apiUrl(`/api/audit/export?${qs.toString()}`), { credentials: 'include' })
           if (!res.ok) { setChain('export failed'); return }
           const blob = await res.blob()
           const url = URL.createObjectURL(blob)

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, formatApiError, parseParamsSchema } from '../api'
+import { api, apiUrl, formatApiError, parseParamsSchema } from '../api'
 import type { VPS } from '../api'
 import { t } from '../i18n'
 import { Shell } from '../components/Shell'
@@ -118,7 +118,7 @@ export function TasksPage() {
   }, [scriptId, scriptDetail.data?.params_schema])
   const exportTask = async (id: string) => {
     try {
-      const res = await fetch(`/api/tasks/${id}/export`, { credentials: 'include' })
+      const res = await fetch(apiUrl(`/api/tasks/${id}/export`), { credentials: 'include' })
       if (!res.ok) { setMsg('export failed'); return }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -408,7 +408,7 @@ export function TasksPage() {
                   {task.status === 'waiting_approval' && (
                     <>
                       <button className="btn" onClick={() => decideTask(task.id, 'approve').then(() => list.refetch()).catch((ex) => setMsg((ex as Error).message))}>{t('approve')}</button>
-                      <button className="btn secondary" onClick={() => { if (!confirm('Reject this task?')) return; decideTask(task.id, 'reject').then(() => list.refetch()).catch((ex) => setMsg((ex as Error).message)) }}>{t('reject')}</button>
+                      <button className="btn secondary" onClick={() => { if (!confirm(t('confirmRejectTask'))) return; decideTask(task.id, 'reject').then(() => list.refetch()).catch((ex) => setMsg((ex as Error).message)) }}>{t('reject')}</button>
                     </>
                   )}
                   {(task.status === 'failed' || task.status === 'partial' || task.status === 'timeout') && (

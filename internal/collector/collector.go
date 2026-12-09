@@ -22,6 +22,16 @@ UPTIME=$(cat /proc/uptime 2>/dev/null | awk '{print $1}')
 LOAD=$(cat /proc/loadavg 2>/dev/null | awk '{print $1","$2","$3}')
 MEM_TOTAL=$(awk '/MemTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
 MEM_AVAIL=$(awk '/MemAvailable/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
+SWAP_TOTAL=$(awk '/SwapTotal/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
+SWAP_FREE=$(awk '/SwapFree/{print $2}' /proc/meminfo 2>/dev/null || echo 0)
+CPU_CORES=$(nproc 2>/dev/null || grep -c '^processor' /proc/cpuinfo 2>/dev/null || echo 0)
+VIRT=$(systemd-detect-virt 2>/dev/null || echo unknown)
+TIMEZONE=$(timedatectl show -p Timezone --value 2>/dev/null || cat /etc/timezone 2>/dev/null || date +%Z)
+FIREWALL="none"
+if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi "active"; then FIREWALL="ufw"
+elif command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state 2>/dev/null | grep -qi "running"; then FIREWALL="firewalld"
+elif command -v nft >/dev/null 2>&1 && nft list tables 2>/dev/null | grep -q .; then FIREWALL="nftables"
+fi
 DISK=$(df -P / 2>/dev/null | awk 'NR==2{print $2","$3","$4","$5}')
 NEED_REBOOT=false
 [ -f /var/run/reboot-required ] && NEED_REBOOT=true
@@ -111,6 +121,12 @@ printf '"uptime_sec":"%s",' "$(json_escape "$UPTIME")"
 printf '"loadavg":"%s",' "$(json_escape "$LOAD")"
 printf '"mem_total_kb":%s,' "${MEM_TOTAL:-0}"
 printf '"mem_avail_kb":%s,' "${MEM_AVAIL:-0}"
+printf '"swap_total_kb":%s,' "${SWAP_TOTAL:-0}"
+printf '"swap_free_kb":%s,' "${SWAP_FREE:-0}"
+printf '"cpu_cores":%s,' "${CPU_CORES:-0}"
+printf '"virt":"%s",' "$(json_escape "$VIRT")"
+printf '"timezone":"%s",' "$(json_escape "$TIMEZONE")"
+printf '"firewall":"%s",' "$(json_escape "$FIREWALL")"
 printf '"disk":"%s",' "$(json_escape "$DISK")"
 printf '"need_reboot":%s,' "$NEED_REBOOT"
 printf '"docker":%s,' "$HAS_DOCKER"

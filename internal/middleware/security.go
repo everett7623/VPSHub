@@ -31,7 +31,16 @@ func generateCSRF() string {
 }
 
 // CSRF validates double-submit cookie for mutating methods (server-panel pattern).
-func CSRF() gin.HandlerFunc {
+func CSRF(basePath ...string) gin.HandlerFunc {
+	prefix := ""
+	if len(basePath) > 0 {
+		prefix = strings.TrimSuffix(strings.TrimSpace(basePath[0]), "/")
+		if prefix == "/" {
+			prefix = ""
+		} else if prefix != "" && !strings.HasPrefix(prefix, "/") {
+			prefix = "/" + prefix
+		}
+	}
 	return func(c *gin.Context) {
 		if c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead || c.Request.Method == http.MethodOptions {
 			ensureCSRFCookie(c)
@@ -44,6 +53,9 @@ func CSRF() gin.HandlerFunc {
 			return
 		}
 		path := c.Request.URL.Path
+		if prefix != "" {
+			path = strings.TrimPrefix(path, prefix)
+		}
 		if path == "/api/login" || path == "/api/setup" || path == "/api/setup/status" {
 			c.Next()
 			return

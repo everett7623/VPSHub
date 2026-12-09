@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api'
+import { api, apiUrl } from '../api'
 import type { VPS } from '../api'
 
 export function SFTPBrowser({ id }: { id: string }) {
@@ -45,7 +45,7 @@ export function SFTPBrowser({ id }: { id: string }) {
                 setText(res.content)
               } catch (ex) { setErr((ex as Error).message) }
             }}>View</button>}
-            {!e.is_dir && <a href={`/api/vps/${id}/sftp/download?path=${encodeURIComponent(path === '.' ? e.name : `${path}/${e.name}`)}`}>Download</a>}
+            {!e.is_dir && <a href={apiUrl(`/api/vps/${id}/sftp/download?path=${encodeURIComponent(path === '.' ? e.name : `${path}/${e.name}`)}`)}>Download</a>}
           </li>
         ))}
       </ul>
