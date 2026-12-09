@@ -15,15 +15,15 @@ const sessionCookie = "vpshub_session"
 
 func (s *Server) requireAuth() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// Prioritize Bearer API token whenever Authorization: Bearer is sent so CSRF
+		// bypass cannot be paired with cookie authentication.
+		authz := c.GetHeader("Authorization")
+		if len(authz) > 7 && authz[:7] == "Bearer " {
+			s.authAPIToken(c, authz[7:])
+			return
+		}
 		sid, err := c.Cookie(sessionCookie)
 		if err != nil || sid == "" {
-			// Bearer API token
-			authz := c.GetHeader("Authorization")
-			if len(authz) > 7 && authz[:7] == "Bearer " {
-				if s.authAPIToken(c, authz[7:]) {
-					return
-				}
-			}
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
 			return
 		}
@@ -79,7 +79,10 @@ func tokenScopeAllows(scopesJSON, method, path string) bool {
 	}
 	adminPath := strings.Contains(path, "/vault") || strings.Contains(path, "/tokens") ||
 		strings.Contains(path, "/sessions") || strings.Contains(path, "/password") ||
-		strings.Contains(path, "/totp") || strings.Contains(path, "/view-password")
+		strings.Contains(path, "/totp") || strings.Contains(path, "/view-password") ||
+		strings.Contains(path, "/locks") || strings.Contains(path, "/backup") ||
+		strings.Contains(path, "/credentials") || strings.Contains(path, "/reveal") ||
+		strings.Contains(path, "/audit/export") || strings.Contains(path, "/settings")
 	if adminPath {
 		return has("admin")
 	}
@@ -87,6 +90,18 @@ func tokenScopeAllows(scopesJSON, method, path string) bool {
 		return has("read") || has("write") || has("admin")
 	}
 	return has("write") || has("admin")
+}
+
+func (s *Server) requireIPWhitelist() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if s.Auth != nil && len(s.Cfg.IPWhitelist) > 0 {
+			if err := s.Auth.CheckIPWhitelist(s.clientIP(c)); err != nil {
+				c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": err.Error()})
+				return
+			}
+		}
+		c.Next()
+	}
 }
 
 func (s *Server) requireVault() gin.HandlerFunc {

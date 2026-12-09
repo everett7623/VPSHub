@@ -12,9 +12,20 @@ func TestUpgradePlanRejectsLatest(t *testing.T) {
 	if err == nil {
 		t.Fatal("latest must be rejected")
 	}
-	_, err = UpgradePlan("xray", "1.8.0", testSHA, "https://example.com/x")
+	_, err = UpgradePlan("xray", "LATEST", testSHA, "https://example.com/x")
+	if err == nil {
+		t.Fatal("LATEST must be rejected")
+	}
+	_, err = UpgradePlan("xray", "1.8.0", testSHA, "file:///etc/passwd")
+	if err == nil {
+		t.Fatal("non-http URL must be rejected")
+	}
+	plan, err := UpgradePlan("xray", "1.8.0", testSHA, "https://example.com/x$(id)")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(plan, "'https://example.com/x$(id)'") {
+		t.Fatalf("downloadURL must be single-quoted to prevent shell expansion: %s", plan)
 	}
 }
 

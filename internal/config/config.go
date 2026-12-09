@@ -35,10 +35,6 @@ type Config struct {
 	SMTPPass       string        `yaml:"smtp_pass"`
 	SMTPFrom       string        `yaml:"smtp_from"`
 	SMTPTo         string        `yaml:"smtp_to"`
-	S3Endpoint     string        `yaml:"s3_endpoint"`
-	S3Bucket       string        `yaml:"s3_bucket"`
-	S3AccessKey    string        `yaml:"s3_access_key"`
-	S3SecretKey    string        `yaml:"s3_secret_key"`
 	TrustedProxies []string      `yaml:"trusted_proxies"`
 	BasePath       string        `yaml:"base_path"`
 	ProbeInterval  time.Duration `yaml:"-"`
@@ -123,6 +119,9 @@ func applyEnv(cfg *Config) {
 	if v := os.Getenv("VPSHUB_WEBSSH"); v != "" {
 		cfg.WebSSHEnabled = v == "1" || v == "true"
 	}
+	if v := os.Getenv("VPSHUB_SFTP"); v != "" {
+		cfg.SFTPEnabled = v == "1" || v == "true"
+	}
 	if v := os.Getenv("VPSHUB_SESSION_TTL"); v != "" {
 		if d, err := time.ParseDuration(v); err == nil {
 			cfg.SessionTTL = d
@@ -149,6 +148,11 @@ func applyEnv(cfg *Config) {
 	}
 	if v := os.Getenv("VPSHUB_SMTP_HOST"); v != "" {
 		cfg.SMTPHost = v
+	}
+	if v := os.Getenv("VPSHUB_SMTP_PORT"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			cfg.SMTPPort = n
+		}
 	}
 	if v := os.Getenv("VPSHUB_SMTP_FROM"); v != "" {
 		cfg.SMTPFrom = v

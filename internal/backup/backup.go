@@ -39,12 +39,18 @@ func (s *Service) CreatePanelBackup() (*store.Backup, error) {
 		return nil, err
 	}
 	name := fmt.Sprintf("panel-%s.vbak", time.Now().UTC().Format("20060102-150405"))
+	snapName := fmt.Sprintf(".panel-snap-%d.db", time.Now().UTC().UnixNano())
+	snapPath := filepath.Join(s.DataDir, snapName)
+	defer func() { _ = os.Remove(snapPath) }()
+	if err := s.DB.SnapshotToFile(snapPath); err != nil {
+		return nil, fmt.Errorf("snapshot db: %w", err)
+	}
 	dataRoot, err := os.OpenRoot(s.DataDir)
 	if err != nil {
 		return nil, err
 	}
 	defer dataRoot.Close()
-	raw, err := dataRoot.ReadFile("vpshub.db")
+	raw, err := dataRoot.ReadFile(snapName)
 	if err != nil {
 		return nil, err
 	}
@@ -241,19 +247,6 @@ func (s *Service) rekeyFromKEK(oldKEK []byte, newPass string) (recoveryKey strin
 	newKEK := crypto.DeriveKEK(newPass, newSalt)
 	defer crypto.Wipe(newKEK)
 
-	creds, err := s.DB.AllCredentialBlobs()
-	if err != nil {
-		return "", err
-	}
-	for _, c := range creds {
-		nct, err := crypto.Reencrypt(oldKEK, newKEK, c.Ciphertext)
-		if err != nil {
-			return "", err
-		}
-		if err := s.DB.UpdateCredentialBlob(c.ID, nct); err != nil {
-			return "", err
-		}
-	}
 	newVerifier, err := crypto.Encrypt(newKEK, []byte("vpshub-vault-ok"))
 	if err != nil {
 		return "", err
@@ -262,7 +255,9 @@ func (s *Service) rekeyFromKEK(oldKEK []byte, newPass string) (recoveryKey strin
 	if err != nil {
 		return "", err
 	}
-	if err := s.DB.InitVaultMeta(&store.VaultMeta{
+	if err := s.DB.RekeyAll(func(ct []byte) ([]byte, error) {
+		return crypto.Reencrypt(oldKEK, newKEK, ct)
+	}, &store.VaultMeta{
 		Salt: newSalt, Verifier: newVerifier, RecoveryHash: hash,
 		RecoverySalt: recSalt, RecoveryWrappedKEK: wrapped,
 	}); err != nil {

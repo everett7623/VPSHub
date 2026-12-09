@@ -55,7 +55,7 @@ func (s *Server) login(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	sid, admin, err := s.Auth.Login(req.Username, req.Password, req.TOTP, c.ClientIP(), c.Request.UserAgent())
+	sid, admin, err := s.Auth.Login(req.Username, req.Password, req.TOTP, s.clientIP(c), c.Request.UserAgent())
 	if err == auth.ErrTOTPRequired && admin != nil {
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"error":    "totp_required",
@@ -112,7 +112,12 @@ func (s *Server) changePassword(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "change_password", RiskLevel: "high"})
+	if curSID, _ := c.Get("session_id"); curSID != nil {
+		if sidStr, ok := curSID.(string); ok {
+			_ = s.DB.DeleteOtherSessions(a.ID, sidStr)
+		}
+	}
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "change_password", RiskLevel: "high"})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -123,7 +128,11 @@ func (s *Server) totpSetup(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"totp_url": s.Auth.TOTPProvisioningURL(full), "enabled": full.TOTPEnabled})
+	if full.TOTPEnabled {
+		c.JSON(http.StatusOK, gin.H{"totp_url": "", "enabled": true})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"totp_url": s.Auth.TOTPProvisioningURL(full), "enabled": false})
 }
 
 func (s *Server) enableTOTP(c *gin.Context) {
@@ -146,7 +155,7 @@ func (s *Server) revokeAll(c *gin.Context) {
 	a := s.currentAdmin(c)
 	_ = s.Auth.LogoutAll(a.ID)
 	s.clearSessionCookie(c)
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "revoke_sessions", RiskLevel: "medium"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "revoke_sessions", RiskLevel: "medium"})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -174,7 +183,7 @@ func (s *Server) clearLock(c *gin.Context) {
 	}
 	a := s.currentAdmin(c)
 	_ = s.DB.AppendAudit(store.AuditInput{
-		Actor: a.Username, IP: c.ClientIP(), Action: "clear_lock", RiskLevel: "high", Detail: req.Key,
+		Actor: a.Username, IP: s.clientIP(c), Action: "clear_lock", RiskLevel: "high", Detail: req.Key,
 	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
@@ -195,7 +204,7 @@ func (s *Server) clearAllLocks(c *gin.Context) {
 	}
 	a := s.currentAdmin(c)
 	_ = s.DB.AppendAudit(store.AuditInput{
-		Actor: a.Username, IP: c.ClientIP(), Action: "clear_all_locks", RiskLevel: "high",
+		Actor: a.Username, IP: s.clientIP(c), Action: "clear_all_locks", RiskLevel: "high",
 		Detail: fmt.Sprintf("count=%d", n),
 	})
 	c.JSON(http.StatusOK, gin.H{"ok": true, "cleared": n})
@@ -234,7 +243,7 @@ func (s *Server) revokeSession(c *gin.Context) {
 	_ = s.DB.DeleteSession(sid)
 	cur, _ := c.Cookie(sessionCookie)
 	_ = s.DB.AppendAudit(store.AuditInput{
-		Actor: a.Username, IP: c.ClientIP(), Action: "revoke_session", RiskLevel: "medium", Detail: sid[:min(8, len(sid))],
+		Actor: a.Username, IP: s.clientIP(c), Action: "revoke_session", RiskLevel: "medium", Detail: sid[:min(8, len(sid))],
 	})
 	if sid == cur {
 		s.clearSessionCookie(c)
@@ -291,7 +300,7 @@ func (s *Server) vaultInit(c *gin.Context) {
 	}
 	s.Vault.Unlock(req.MasterPassword, salt)
 	a := s.currentAdmin(c)
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_init", RiskLevel: "critical"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_init", RiskLevel: "critical"})
 	c.JSON(http.StatusOK, gin.H{"ok": true, "recovery_key": rec, "state": s.Vault.State()})
 }
 
@@ -312,20 +321,20 @@ func (s *Server) vaultUnlock(c *gin.Context) {
 	defer crypto.Wipe(kek)
 	if _, err := crypto.Decrypt(kek, meta.Verifier); err != nil {
 		a := s.currentAdmin(c)
-		_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_unlock", Result: "failed", RiskLevel: "high", FailureReason: "bad_password"})
+		_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_unlock", Result: "failed", RiskLevel: "high", FailureReason: "bad_password"})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid master password"})
 		return
 	}
 	s.Vault.Unlock(req.MasterPassword, meta.Salt)
 	a := s.currentAdmin(c)
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_unlock", RiskLevel: "high"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_unlock", RiskLevel: "high"})
 	c.JSON(http.StatusOK, gin.H{"state": s.Vault.State()})
 }
 
 func (s *Server) vaultLock(c *gin.Context) {
 	s.Vault.Lock()
 	a := s.currentAdmin(c)
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_lock", RiskLevel: "medium"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_lock", RiskLevel: "medium"})
 	c.JSON(http.StatusOK, gin.H{"state": s.Vault.State()})
 }
 
@@ -344,7 +353,7 @@ func (s *Server) vaultRotate(c *gin.Context) {
 		return
 	}
 	a := s.currentAdmin(c)
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_rotate", RiskLevel: "critical"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_rotate", RiskLevel: "critical"})
 	c.JSON(http.StatusOK, gin.H{"ok": true, "recovery_key": rec})
 }
 
@@ -366,12 +375,12 @@ func (s *Server) vaultRecover(c *gin.Context) {
 	rec, err := s.Backup.RecoverWithKey(req.RecoveryKey, req.NewPassword)
 	if err != nil {
 		_ = s.DB.AppendAudit(store.AuditInput{
-			Actor: a.Username, IP: c.ClientIP(), Action: "vault_recover", Result: "failed",
+			Actor: a.Username, IP: s.clientIP(c), Action: "vault_recover", Result: "failed",
 			RiskLevel: "critical", FailureReason: err.Error(),
 		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
 	}
-	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: c.ClientIP(), Action: "vault_recover", RiskLevel: "critical"})
+	_ = s.DB.AppendAudit(store.AuditInput{Actor: a.Username, IP: s.clientIP(c), Action: "vault_recover", RiskLevel: "critical"})
 	c.JSON(http.StatusOK, gin.H{"ok": true, "recovery_key": rec, "state": s.Vault.State()})
 }

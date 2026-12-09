@@ -16,7 +16,11 @@ func TestTokenScopeAllows(t *testing.T) {
 		{`["read"]`, http.MethodPost, "/api/vps", false},
 		{`["write"]`, http.MethodPost, "/api/tasks", true},
 		{`["write"]`, http.MethodPost, "/api/vault/unlock", false},
+		{`["write"]`, http.MethodGet, "/api/backups/1/download", false},
+		{`["read"]`, http.MethodGet, "/api/locks", false},
+		{`["write"]`, http.MethodPost, "/api/vps/1/credentials", false},
 		{`["admin"]`, http.MethodPost, "/api/vault/recover", true},
+		{`["admin"]`, http.MethodGet, "/api/backups/1/download", true},
 		{`["read"]`, http.MethodGet, "/api/sessions", false},
 	}
 	for _, tc := range cases {

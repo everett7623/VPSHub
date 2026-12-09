@@ -3,10 +3,12 @@ package alert
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"net/smtp"
+	"net/url"
 	"time"
 
 	"github.com/evenfrank/vpshub/internal/config"
@@ -53,27 +55,41 @@ func (s *Service) notify(kind, severity, message string, channels []string) {
 	text := fmt.Sprintf("[VPSHub][%s][%s] %s", severity, kind, message)
 	if want("webhook") && s.Cfg.AlertWebhook != "" {
 		body, _ := json.Marshal(map[string]string{"text": text, "kind": kind, "severity": severity})
-		req, _ := http.NewRequest(http.MethodPost, s.Cfg.AlertWebhook, bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Do(req)
+		req, err := http.NewRequest(http.MethodPost, s.Cfg.AlertWebhook, bytes.NewReader(body))
 		if err != nil {
-			s.Log.Warn("webhook alert failed", "err", err)
+			s.Log.Warn("webhook alert invalid url")
 		} else {
-			_ = resp.Body.Close()
+			req.Header.Set("Content-Type", "application/json")
+			client := &http.Client{Timeout: 10 * time.Second}
+			resp, err := client.Do(req)
+			if err != nil {
+				s.Log.Warn("webhook alert failed", "err", redactHTTPErr(err))
+			} else {
+				if resp.StatusCode >= 300 {
+					s.Log.Warn("webhook alert non-2xx", "status", resp.StatusCode)
+				}
+				_ = resp.Body.Close()
+			}
 		}
 	}
 	if want("telegram") && s.Cfg.AlertTelegram != "" && s.Cfg.AlertChatID != "" {
-		url := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", s.Cfg.AlertTelegram)
+		apiURL := fmt.Sprintf("https://api.telegram.org/bot%s/sendMessage", s.Cfg.AlertTelegram)
 		body, _ := json.Marshal(map[string]string{"chat_id": s.Cfg.AlertChatID, "text": text})
-		req, _ := http.NewRequest(http.MethodPost, url, bytes.NewReader(body))
-		req.Header.Set("Content-Type", "application/json")
-		client := &http.Client{Timeout: 10 * time.Second}
-		resp, err := client.Do(req)
+		req, err := http.NewRequest(http.MethodPost, apiURL, bytes.NewReader(body))
 		if err != nil {
-			s.Log.Warn("telegram alert failed", "err", err)
+			s.Log.Warn("telegram alert request build failed")
 		} else {
-			_ = resp.Body.Close()
+			req.Header.Set("Content-Type", "application/json")
+			client := &http.Client{Timeout: 10 * time.Second}
+			resp, err := client.Do(req)
+			if err != nil {
+				s.Log.Warn("telegram alert failed", "err", redactHTTPErr(err))
+			} else {
+				if resp.StatusCode >= 300 {
+					s.Log.Warn("telegram alert non-2xx", "status", resp.StatusCode)
+				}
+				_ = resp.Body.Close()
+			}
 		}
 	}
 	if want("smtp") && s.Cfg.SMTPHost != "" && s.Cfg.SMTPFrom != "" {
@@ -98,4 +114,16 @@ func (s *Service) notify(kind, severity, message string, channels []string) {
 			s.Log.Warn("smtp alert failed", "err", err)
 		}
 	}
+}
+
+// redactHTTPErr strips the request URL (which may contain bot tokens or webhook secrets) from *url.Error.
+func redactHTTPErr(err error) string {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		if ue.Err != nil {
+			return fmt.Sprintf("%s failed: %v", ue.Op, ue.Err)
+		}
+		return ue.Op + " failed"
+	}
+	return "request failed"
 }

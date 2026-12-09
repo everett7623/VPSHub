@@ -460,16 +460,19 @@ func (db *DB) CreateViewToken(token string, adminID int64, ip string, expires ti
 // ConsumeViewToken validates a view token within its TTL (reusable until expiry).
 // The name is historical; tokens are session-scoped for 2 minutes, not single-use.
 func (db *DB) ConsumeViewToken(token, ip string, adminID int64) (bool, error) {
-	var id int64
-	err := db.QueryRow(`SELECT id FROM view_tokens WHERE token=? AND used=0 AND admin_id=? AND ip=? AND expires_at > CURRENT_TIMESTAMP`,
-		token, adminID, ip).Scan(&id)
+	if token == "" {
+		return false, nil
+	}
+	var ok int
+	err := db.QueryRow(`SELECT 1 FROM view_tokens WHERE token=? AND used=0 AND admin_id=? AND ip=? AND expires_at > ?`,
+		token, adminID, ip, time.Now()).Scan(&ok)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, sql.ErrNoRows) {
 			return false, nil
 		}
 		return false, err
 	}
-	return id > 0, nil
+	return ok == 1, nil
 }
 
 func (db *DB) ClearViewTokens() error {

@@ -1,8 +1,10 @@
 package store
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/evenfrank/vpshub/internal/crypto"
@@ -78,5 +80,42 @@ func TestMigrateAndAuditChain(t *testing.T) {
 	filtered, err := db.ListAuditFiltered(AuditFilter{Action: "vps_create", Limit: 10})
 	if err != nil || len(filtered) != 1 {
 		t.Fatalf("audit filter: %v %v", filtered, err)
+	}
+}
+
+func TestAppendAuditConcurrentChain(t *testing.T) {
+	dir := t.TempDir()
+	root, _ := os.Getwd()
+	mig := filepath.Join(root, "..", "..", "migrations")
+	t.Setenv("VPSHUB_MIGRATIONS", mig)
+	db, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+
+	const workers = 40
+	var wg sync.WaitGroup
+	errs := make(chan error, workers)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func(n int) {
+			defer wg.Done()
+			errs <- db.AppendAudit(AuditInput{
+				Actor: "admin", IP: "127.0.0.1", Action: "concurrent_test",
+				Detail: fmt.Sprintf("n=%d", n),
+			})
+		}(i)
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("AppendAudit failed: %v", err)
+		}
+	}
+	ok, err := db.VerifyAuditChain()
+	if err != nil || !ok {
+		t.Fatalf("VerifyAuditChain failed after concurrent writes: ok=%v err=%v", ok, err)
 	}
 }

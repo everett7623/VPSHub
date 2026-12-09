@@ -119,6 +119,14 @@ func (db *DB) DeleteSessionsByAdmin(adminID int64) error {
 	return err
 }
 
+func (db *DB) DeleteOtherSessions(adminID int64, keepSessionID string) error {
+	if keepSessionID == "" {
+		return db.DeleteSessionsByAdmin(adminID)
+	}
+	_, err := db.Exec(`DELETE FROM sessions WHERE admin_id=? AND id!=?`, adminID, keepSessionID)
+	return err
+}
+
 func (db *DB) DeleteExpiredSessions() error {
 	_, err := db.Exec(`DELETE FROM sessions WHERE expires_at < ?`, time.Now())
 	return err

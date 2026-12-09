@@ -1,11 +1,11 @@
 module github.com/evenfrank/vpshub
 
-go 1.26.10
+go 1.26.11
 
 require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
-	github.com/gorilla/websocket v1.5.3
+	github.com/gorilla/websocket v1.5.4-0.20240701034025-d67f41855da4
 	github.com/pkg/sftp v1.13.11
 	github.com/pquerna/otp v1.5.0
 	golang.org/x/crypto v0.58.0

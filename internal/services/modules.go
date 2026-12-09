@@ -113,11 +113,16 @@ func UpgradePlan(name, version, sha256, downloadURL string) (string, error) {
 	if !ok {
 		return "", fmt.Errorf("unknown module: %s", name)
 	}
-	if version == "" || version == "latest" {
+	ver := strings.TrimSpace(version)
+	if ver == "" || strings.EqualFold(ver, "latest") {
 		return "", fmt.Errorf("pinned version required")
 	}
-	if downloadURL == "" {
-		return "", fmt.Errorf("download URL and sha256 required")
+	downloadURL = strings.TrimSpace(downloadURL)
+	if downloadURL == "" || (!strings.HasPrefix(downloadURL, "https://") && !strings.HasPrefix(downloadURL, "http://")) {
+		return "", fmt.Errorf("http(s) download URL and sha256 required")
+	}
+	if strings.ContainsAny(downloadURL, "\r\n\t ") {
+		return "", fmt.Errorf("invalid download URL")
 	}
 	if err := validateSHA256(sha256); err != nil {
 		return "", err
@@ -160,7 +165,7 @@ func UpgradePlan(name, version, sha256, downloadURL string) (string, error) {
 	}
 	b.WriteString("echo '=== download ==='\n")
 	b.WriteString("TMP=$(mktemp)\n")
-	b.WriteString(fmt.Sprintf("curl -fsSL %q -o \"$TMP\"\n", downloadURL))
+	b.WriteString("curl -fsSL " + strconvQuote(downloadURL) + " -o \"$TMP\"\n")
 	b.WriteString(fmt.Sprintf("echo '%s  %s' | sed \"s|  .*|  $TMP|\" | sha256sum -c -\n", sha256, "file"))
 	b.WriteString("echo '=== install ==='\n")
 	if m.InstallBin != "" {
