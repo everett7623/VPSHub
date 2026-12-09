@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/evenfrank/vpshub/internal/collector"
+	"github.com/evenfrank/vpshub/internal/crypto"
 	"github.com/evenfrank/vpshub/internal/docker"
 	"github.com/evenfrank/vpshub/internal/services"
 	"github.com/evenfrank/vpshub/internal/store"
@@ -250,6 +251,7 @@ func (s *Server) hostLogs(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	defer crypto.Wipe(opts.PrivateKey)
 	out, stderr, _, err := s.SSH.Run(c.Request.Context(), opts, cmd)
 	a := s.currentAdmin(c)
 	_ = s.DB.AppendAudit(store.AuditInput{

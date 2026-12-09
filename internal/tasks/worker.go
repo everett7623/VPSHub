@@ -25,11 +25,16 @@ type Worker struct {
 	cancel    map[string]context.CancelFunc
 	mu        sync.Mutex
 	vpsLocks  sync.Map
+	prodSem   chan struct{}
 	// OnItemFailed is optional; called after a task item is marked failed (no secrets).
 	OnItemFailed func(vpsID int64, taskID, taskType string)
 }
 
 func NewWorker(db *store.DB, cfg *config.Config, sshClient *sshx.Client, log *slog.Logger) *Worker {
+	prodConc := 1
+	if cfg != nil && cfg.TaskProdConc > 0 {
+		prodConc = cfg.TaskProdConc
+	}
 	w := &Worker{
 		DB:        db,
 		Cfg:       cfg,
@@ -37,6 +42,7 @@ func NewWorker(db *store.DB, cfg *config.Config, sshClient *sshx.Client, log *sl
 		Log:       log,
 		executors: map[string]Executor{},
 		cancel:    map[string]context.CancelFunc{},
+		prodSem:   make(chan struct{}, prodConc),
 	}
 	w.Register("shell", w.execShell)
 	w.Register("scan", w.execScanStub)
@@ -233,8 +239,18 @@ func (w *Worker) runItem(ctx context.Context, t *store.Task, it *store.TaskItem)
 		}
 		return false
 	}
-	if vps.Environment == "production" && t.Concurrency > w.Cfg.TaskProdConc {
-		// already limited by caller; still respect prod op_mode
+	if vps.Environment == "production" && t.Type != "scan" && w.prodSem != nil {
+		select {
+		case w.prodSem <- struct{}{}:
+			defer func() { <-w.prodSem }()
+		case <-ctx.Done():
+			fin := time.Now()
+			it.FinishedAt = &fin
+			it.Status = "cancelled"
+			it.Error = ctx.Err().Error()
+			_ = w.DB.UpdateTaskItem(it)
+			return false
+		}
 	}
 	if t.Type != "scan" {
 		risk := t.RiskLevel

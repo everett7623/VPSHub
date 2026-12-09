@@ -125,10 +125,7 @@ func buildCheckup(v *store.VPS, p map[string]any, hasScan bool) []checkupFinding
 			Title: "存在失败的 systemd 单元", Detail: truncateRunes(failed, 200), Action: "failed-units",
 		})
 	}
-	disk := num("disk_used_pct")
-	if disk == 0 {
-		disk = num("disk_percent")
-	}
+	disk := parseDiskPct(p)
 	if disk >= 85 {
 		sev := "warning"
 		if disk >= 95 {
@@ -172,6 +169,34 @@ func buildCheckup(v *store.VPS, p map[string]any, hasScan bool) []checkupFinding
 		})
 	}
 	return out
+}
+
+func parseDiskPct(p map[string]any) float64 {
+	if p == nil {
+		return 0
+	}
+	if diskStr, ok := p["disk"].(string); ok && diskStr != "" {
+		parts := strings.Split(diskStr, ",")
+		if len(parts) >= 4 {
+			pct := strings.TrimSuffix(strings.TrimSpace(parts[3]), "%")
+			if v, err := strconv.ParseFloat(pct, 64); err == nil {
+				return v
+			}
+		}
+	}
+	for _, k := range []string{"disk_used_pct", "disk_percent"} {
+		switch x := p[k].(type) {
+		case float64:
+			if x > 0 {
+				return x
+			}
+		case json.Number:
+			if f, err := x.Float64(); err == nil && f > 0 {
+				return f
+			}
+		}
+	}
+	return 0
 }
 
 func truncateRunes(s string, n int) string {

@@ -19,9 +19,11 @@ Browser → Gin API → SQLite WAL
 | `internal/tasks` | Persistent worker pool |
 | `internal/scripts` | Script review helpers |
 | `internal/services` | Pinned upgrade modules |
-| `internal/backup` | Encrypted panel backup + key rotate |
-| `internal/alert` | Telegram / Webhook / SMTP |
-| `internal/api` | HTTP handlers |
+| `internal/backup` | Encrypted panel backup (`VACUUM INTO` WAL-safe snapshot) + transactional multi-table key rotate |
+| `internal/alert` | Telegram / Webhook / SMTP (URL credentials redacted in error logs) |
+| `internal/ai` | Optional OpenAI-compatible advisor (suggest only, never executes) |
+| `internal/api` | HTTP handlers, IP whitelist, scoped API tokens |
+| `web/src` | Modular React 19 SPA (`pages/`, `ops/`, `components/`, `lib/`) with route & xterm lazy splitting |
 
 ## Phase map
 

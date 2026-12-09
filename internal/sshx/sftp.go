@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/pkg/sftp"
+	"golang.org/x/crypto/ssh"
 )
 
 var ErrSFTPDisabled = errors.New("sftp disabled")
@@ -24,9 +25,10 @@ const DistributeMaxHosts = 40
 
 // SFTPSession wraps a short-lived SFTP client with path restrictions.
 type SFTPSession struct {
-	client *sftp.Client
-	root   string
-	maxSz  int64
+	client    *sftp.Client
+	sshClient *ssh.Client
+	root      string
+	maxSz     int64
 }
 
 func OpenSFTP(ctx context.Context, c *Client, opts ConnectOpts, root string, maxBytes int64) (*SFTPSession, error) {
@@ -45,11 +47,15 @@ func OpenSFTP(ctx context.Context, c *Client, opts ConnectOpts, root string, max
 		_ = sshClient.Close()
 		return nil, err
 	}
-	return &SFTPSession{client: sc, root: root, maxSz: maxBytes}, nil
+	return &SFTPSession{client: sc, sshClient: sshClient, root: root, maxSz: maxBytes}, nil
 }
 
 func (s *SFTPSession) Close() error {
-	return s.client.Close()
+	err := s.client.Close()
+	if s.sshClient != nil {
+		_ = s.sshClient.Close()
+	}
+	return err
 }
 
 func (s *SFTPSession) resolve(p string) (string, error) {

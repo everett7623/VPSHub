@@ -231,6 +231,10 @@ func (s *Server) sftpUpload(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
 		return
 	}
+	if err := store.AllowChange(v.OpMode, "medium"); err != nil {
+		c.JSON(http.StatusForbidden, gin.H{"error": "op_mode_blocks", "vps": v.Name})
+		return
+	}
 	hookIDStr := strings.TrimSpace(c.PostForm("hook_script_id"))
 	deleteAfter := c.PostForm("delete_after_hook") == "true" || c.PostForm("delete_after_hook") == "1"
 	confirm := c.PostForm("confirm") == "true" || c.PostForm("confirm") == "1"

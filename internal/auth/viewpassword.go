@@ -10,7 +10,7 @@ import (
 )
 
 const viewPasswordSetting = "view_password_hash"
-const viewFailSetting = "view_password_fails:"
+const viewFailSetting = "view_password_fails"
 
 var (
 	ErrViewPasswordRequired = errors.New("view password required")
@@ -67,7 +67,7 @@ func (s *Service) UnlockViewPassword(adminID int64, ip, password string) (string
 	if err != nil || hash == "" {
 		return "", ErrViewPasswordRequired
 	}
-	failKey := viewFailSetting + ip
+	failKey := viewFailSetting
 	if bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) != nil {
 		// track fails — after 5 wipe secrets (server-panel stop-loss)
 		n := 0

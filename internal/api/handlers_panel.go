@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/evenfrank/vpshub/internal/auth"
 	"github.com/evenfrank/vpshub/internal/crypto"
@@ -439,7 +441,11 @@ func (s *Server) alertChannelTest(c *gin.Context) {
 
 func (s *Server) runProbesNow(c *gin.Context) {
 	if s.Probe != nil {
-		go s.Probe.RunOnce(c.Request.Context())
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+			defer cancel()
+			s.Probe.RunOnce(ctx)
+		}()
 	}
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }

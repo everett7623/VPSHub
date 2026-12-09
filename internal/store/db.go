@@ -7,12 +7,20 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 
 	_ "modernc.org/sqlite"
 )
 
 type DB struct {
 	*sql.DB
+	auditMu sync.Mutex
+}
+
+// SnapshotToFile writes a consistent single-file SQLite snapshot (including WAL) to dst.
+func (db *DB) SnapshotToFile(dst string) error {
+	_, err := db.Exec(`VACUUM INTO ?`, dst)
+	return err
 }
 
 func Open(dataDir string) (*DB, error) {
@@ -27,7 +35,7 @@ func Open(dataDir string) (*DB, error) {
 		return nil, err
 	}
 	sqlDB.SetMaxOpenConns(1)
-	db := &DB{sqlDB}
+	db := &DB{DB: sqlDB}
 	if err := db.migrate(); err != nil {
 		_ = sqlDB.Close()
 		return nil, err

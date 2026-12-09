@@ -355,6 +355,7 @@ func (s *Server) testConnection(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	defer crypto.Wipe(opts.PrivateKey)
 	confirm := c.Query("confirm_hostkey") == "1"
 	opts.PendingOK = confirm
 	var pendingFP string
@@ -573,6 +574,14 @@ func (s *Server) importVPSCSV(c *gin.Context) {
 		v.AutoRenewal = ar == "1" || strings.EqualFold(ar, "true") || strings.EqualFold(ar, "yes")
 		pe := get(row, "http_probe_enabled")
 		v.HTTPProbeEnabled = pe == "1" || strings.EqualFold(pe, "true") || strings.EqualFold(pe, "yes")
+		if err := normalizeSocks(v); err != nil {
+			continue
+		}
+		if mw, err := store.NormalizeMaintenanceWindows(v.MaintenanceWins); err == nil {
+			v.MaintenanceWins = mw
+		} else {
+			v.MaintenanceWins = "[]"
+		}
 		if _, err := s.DB.CreateVPS(v); err == nil {
 			created++
 		}
@@ -618,6 +627,7 @@ func (s *Server) scanVPS(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	defer crypto.Wipe(opts.PrivateKey)
 	res, err := s.Collector.Scan(c.Request.Context(), opts, id, s.Fingerprints)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})
@@ -795,12 +805,22 @@ func (s *Server) convertToKey(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	priv, pub, err := sshx.GenerateEd25519Key("vpshub@" + v.Name)
+	defer crypto.Wipe(opts.PrivateKey)
+	safeComment := strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_' || r == '.' {
+			return r
+		}
+		return '_'
+	}, v.Name)
+	priv, pub, err := sshx.GenerateEd25519Key("vpshub@" + safeComment)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	cmd := fmt.Sprintf("mkdir -p ~/.ssh && chmod 700 ~/.ssh && echo %q >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys", strings.TrimSpace(string(pub)))
+	defer crypto.Wipe(priv)
+	pubLine := strings.TrimSpace(string(pub))
+	quotedPub := "'" + strings.ReplaceAll(pubLine, "'", `'"'"'`) + "'"
+	cmd := "mkdir -p ~/.ssh && chmod 700 ~/.ssh && printf '%s\\n' " + quotedPub + " >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
 	_, _, _, err = s.SSH.Run(c.Request.Context(), opts, cmd)
 	if err != nil {
 		c.JSON(http.StatusBadGateway, gin.H{"error": err.Error()})

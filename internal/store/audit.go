@@ -7,15 +7,6 @@ import (
 	"github.com/evenfrank/vpshub/internal/crypto"
 )
 
-func (db *DB) lastAuditHash() (string, error) {
-	var h string
-	err := db.QueryRow(`SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1`).Scan(&h)
-	if err != nil {
-		return "", nil // empty chain start
-	}
-	return h, nil
-}
-
 type AuditInput struct {
 	Actor         string
 	IP            string
@@ -36,7 +27,18 @@ func (db *DB) AppendAudit(in AuditInput) error {
 	if in.Result == "" {
 		in.Result = "success"
 	}
-	prev, _ := db.lastAuditHash()
+	db.auditMu.Lock()
+	defer db.auditMu.Unlock()
+
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	var prev string
+	_ = tx.QueryRow(`SELECT entry_hash FROM audit_logs ORDER BY id DESC LIMIT 1`).Scan(&prev)
+
 	payload, _ := json.Marshal(map[string]string{
 		"actor": in.Actor, "ip": in.IP, "action": in.Action,
 		"target_type": in.TargetType, "target_id": in.TargetID,
@@ -44,12 +46,14 @@ func (db *DB) AppendAudit(in AuditInput) error {
 		"failure": in.FailureReason, "task_id": in.TaskID, "prev": prev,
 	})
 	entryHash := crypto.HashChain(prev, payload)
-	_, err := db.Exec(`INSERT INTO audit_logs(actor, ip, action, target_type, target_id, risk_level, task_id,
+	if _, err := tx.Exec(`INSERT INTO audit_logs(actor, ip, action, target_type, target_id, risk_level, task_id,
 		result, detail, failure_reason, prev_hash, entry_hash)
 		VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
 		in.Actor, in.IP, in.Action, in.TargetType, in.TargetID, in.RiskLevel, nullStr(in.TaskID),
-		in.Result, in.Detail, in.FailureReason, prev, entryHash)
-	return err
+		in.Result, in.Detail, in.FailureReason, prev, entryHash); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 type AuditFilter struct {

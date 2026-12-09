@@ -137,6 +137,9 @@ func ApplyRestoredDB(dataDir string) error {
 			return fmt.Errorf("backup current db: %w", err)
 		}
 	}
+	// Remove stale WAL/SHM sidecars so SQLite never replays old WAL frames onto the restored DB.
+	_ = root.Remove("vpshub.db-wal")
+	_ = root.Remove("vpshub.db-shm")
 	if err := os.Rename(filepath.Join(dataDir, "vpshub.db.restored"), filepath.Join(dataDir, "vpshub.db")); err != nil {
 		return fmt.Errorf("apply restored db: %w", err)
 	}

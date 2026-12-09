@@ -57,7 +57,7 @@ func (s *Server) Router() *gin.Engine {
 		})
 	})
 
-	api := r.Group("/api")
+	api := r.Group("/api", s.requireIPWhitelist())
 	{
 		api.GET("/setup/status", s.setupStatus)
 		api.POST("/setup", s.setup)

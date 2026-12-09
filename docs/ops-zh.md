@@ -18,7 +18,7 @@
 | 解锁保险库 | 顶栏 / `/vault`（自动锁定见 `vault_lock_ttl`） |
 | 改登录密码 | Settings → 登录密码，或首次 `/password` |
 | CSV 导入 | VPS 列表 Import（成功会提示导入台数） |
-| 备份面板 | Backups → 创建；恢复用 `vpshub restore-db -yes` |
+| 备份面板 | Backups → 创建（`VACUUM INTO` 含 WAL 一致性快照）；恢复停服后执行 `vpshub restore-db -yes`（自动清理旧 `-wal`/`-shm`） |
 | 健康检查 | `GET /healthz` → `{ok, vault, version, db_ok}` |
 | 登录锁定 | Settings → 登录锁定；可 Clear / Clear all |
 | 单机体检 | VPS 详情 → `#checkup`（Scan 后按区域看建议） |

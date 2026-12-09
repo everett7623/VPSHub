@@ -99,6 +99,11 @@ func (s *Service) ResetPassword(adminID int64, password string) error {
 	return s.DB.DeleteSessionsByAdmin(adminID)
 }
 
+// CheckIPWhitelist reports whether ip is permitted by Cfg.IPWhitelist.
+func (s *Service) CheckIPWhitelist(ip string) error {
+	return s.checkWhitelist(ip)
+}
+
 func (s *Service) checkWhitelist(ip string) error {
 	if len(s.Cfg.IPWhitelist) == 0 {
 		return nil
@@ -178,6 +183,8 @@ func (s *Service) Login(username, password, totpCode, ip, ua string) (sessionID 
 		// First enable: verify and enable
 		secret := string(admin.TOTPSecretEnc)
 		if !totp.Validate(totpCode, secret) {
+			_ = s.DB.RecordLoginAttempt(username, ip, false)
+			s.maybeLock(username, ip)
 			_ = s.DB.AppendAudit(store.AuditInput{
 				Actor: username, IP: ip, Action: "login_failed", RiskLevel: "medium", Result: "failed",
 				FailureReason: "bad_totp",

@@ -9,7 +9,10 @@ import (
 	"github.com/evenfrank/vpshub/internal/store"
 )
 
-var ErrNotApproved = errors.New("script not approved for execution")
+var (
+	ErrNotApproved    = errors.New("script not approved for execution")
+	ErrSHA256Mismatch = errors.New("script sha256 mismatch")
+)
 
 func ContentSHA256(content string) string {
 	sum := sha256.Sum256([]byte(content))
@@ -21,6 +24,9 @@ func CanExecute(s *store.Script, production bool) error {
 	case "approved", "published":
 	default:
 		return ErrNotApproved
+	}
+	if s.SHA256 == "" || !strings.EqualFold(s.SHA256, ContentSHA256(s.Content)) {
+		return ErrSHA256Mismatch
 	}
 	if production && !s.AllowProduction {
 		return errors.New("script not allowed on production")

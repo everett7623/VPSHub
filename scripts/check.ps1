@@ -3,9 +3,9 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 
-$GoRoot = Join-Path $env:USERPROFILE "sdk\go1.26.10"
+$GoRoot = Join-Path $env:USERPROFILE "sdk\go1.26.11"
 if (-not (Test-Path (Join-Path $GoRoot "bin\go.exe"))) {
-  $GoRoot = Join-Path $env:USERPROFILE "sdk\go1.26.9"
+  $GoRoot = Join-Path $env:USERPROFILE "sdk\go1.26.10"
 }
 $GoBin = Join-Path $GoRoot "bin"
 if (Test-Path (Join-Path $GoBin "go.exe")) {
@@ -36,8 +36,9 @@ if (Get-Command gosec -ErrorAction SilentlyContinue) {
   Write-Host "gosec not found; install: go install github.com/securego/gosec/v2/cmd/gosec@latest"
 }
 
-Write-Host "== npm build =="
+Write-Host "== npm lint & build =="
 Set-Location (Join-Path $Root "web")
+npm run lint
 npm run build
 Set-Location $Root
 Write-Host "OK"

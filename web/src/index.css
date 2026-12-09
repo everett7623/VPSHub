@@ -227,6 +227,24 @@ h1, h2, h3 {
   gap: 0.4rem;
   margin-bottom: 0.85rem;
 }
+.ops-soft {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.65rem 0.85rem;
+  background: var(--panel-soft);
+}
+.ops-service-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  font-size: 0.875rem;
+}
+.ops-service-row:last-child {
+  border-bottom: none;
+}
 
 .stat-grid {
   display: grid;
