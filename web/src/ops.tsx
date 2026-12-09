@@ -4,13 +4,18 @@ import { Link, useParams } from 'react-router-dom'
 import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
-import { api } from './api'
+import { api, formatApiError } from './api'
 import type { VPS } from './api'
 import { t } from './i18n'
 
 function csrf(): string {
   const m = document.cookie.match(/(?:^|; )csrf_token=([^;]*)/)
   return m ? decodeURIComponent(m[1]) : ''
+}
+
+function errText(ex: unknown): string {
+  const m = formatApiError(ex)
+  return m === 'vault_locked' ? t('vaultLockedHint') : m
 }
 
 type MaintWin = { weekdays: number[]; start: string; end: string }
@@ -590,11 +595,11 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
       setMsg(`task ${t.id}`)
     } catch (ex) {
       const e = ex as Error & { status?: number }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await act(kind, action, name, true)
         return
       }
-      setMsg(e.message)
+      setMsg(errText(ex))
     }
   }
   const logs = async (kind: 'docker' | 'systemd', name: string) => {
@@ -605,7 +610,7 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
         body: JSON.stringify({ kind, name, lines: 200 }),
       })
       setLogText(res.output || '')
-    } catch (ex) { setMsg((ex as Error).message) }
+    } catch (ex) { setMsg(errText(ex)) }
   }
   const field = (k: string) => {
     const v = payload?.[k]
@@ -636,11 +641,11 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
       setMsg(`task ${t.id}`)
     } catch (ex) {
       const e = ex as Error & { status?: number }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await run(action, name, extra, true)
         return
       }
-      setMsg(e.message)
+      setMsg(errText(ex))
     }
   }
   const danger = async (action: string, name: string) => {
@@ -664,11 +669,11 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
       setMsg(`task ${t.id}`)
     } catch (ex) {
       const e = ex as Error & { status?: number }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await backupCfg(true)
         return
       }
-      setMsg(e.message)
+      setMsg(errText(ex))
     }
   }
   const restoreCfg = async (outside = false) => {
@@ -689,36 +694,32 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
       setRestoreOpen(false)
     } catch (ex) {
       const e = ex as Error & { status?: number }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await restoreCfg(true)
         return
       }
-      setMsg(e.message)
+      setMsg(errText(ex))
     }
   }
+  const hasSummary = needReboot || updates >= 1 || (certDays != null && certDays <= 14) || !!field('kernel') || !!field('loadavg')
   return (
-    <div className="grid md:grid-cols-2 gap-4 mt-4">
-      <div className="card md:col-span-2 !py-2">
-        <h3 className="text-sm">{t('hostOps')}</h3>
+    <div className="card mt-4">
+      <div className="page-toolbar !mb-3">
+        <h3 className="form-section-title !mb-0">{t('hostOps')}</h3>
+        {readOnly ? <span className="badge warn">{t('readOnlyMode')}</span> : null}
+        {needReboot ? <span className="badge warn">{t('rebootRequired')}</span> : null}
+        {updates >= 1 ? <span className="badge err">{t('securityUpdatesN').replace('{n}', String(updates))}</span> : null}
+        {certDays != null && certDays <= 14 ? <span className="badge err">{t('certExpiresIn').replace('{n}', String(certDays))}</span> : null}
       </div>
-      {readOnly && (
-        <div className="card md:col-span-2">
-          <p className="warn text-sm">{t('readOnlyMode')} (op_mode={opMode})</p>
-        </div>
-      )}
-      {(needReboot || updates >= 1 || (certDays != null && certDays <= 14) || field('kernel') || field('loadavg')) && (
-        <div className="card md:col-span-2">
-          <h3 className="mb-2">{t('scanSummary')}</h3>
-          <p className="text-sm muted mb-1">
-            {field('kernel') ? `Kernel ${field('kernel')}` : ''}
-            {field('loadavg') ? ` · load ${field('loadavg')}` : ''}
-            {field('os_id') ? ` · ${field('os_id')} ${field('os_version')}` : ''}
+      {hasSummary && (
+        <div className="ops-soft mb-3">
+          <p className="stat-section-label !mb-1">{t('scanSummary')}</p>
+          <p className="text-sm muted mb-2">
+            {[field('kernel') && `kernel ${field('kernel')}`, field('loadavg') && `load ${field('loadavg')}`, field('os_id') && `${field('os_id')} ${field('os_version')}`]
+              .filter(Boolean).join(' · ')}
           </p>
-          {needReboot && <p className="warn text-sm">{t('rebootRequired')}</p>}
-          {updates >= 1 && <p className="error text-sm">{t('securityUpdatesN').replace('{n}', String(updates))}</p>}
-          {certDays != null && certDays <= 14 && <p className="error text-sm">{t('certExpiresIn').replace('{n}', String(certDays))}</p>}
           {(needReboot || updates >= 1) && (
-            <div className="flex flex-wrap gap-2 mt-2 mb-1">
+            <div className="settings-actions !mt-0">
               <button className="btn secondary" disabled={readOnly} onClick={async () => {
                 try {
                   const r = await api<{ id: string }>('/api/tasks', {
@@ -729,7 +730,7 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
                     }),
                   })
                   setMsg(`task ${r.id}`)
-                } catch (ex) { setMsg((ex as Error).message) }
+                } catch (ex) { setMsg(errText(ex)) }
               }}>{t('sysupgradeSecurity')}</button>
               <button className="btn secondary" disabled={readOnly} onClick={async () => {
                 if (!confirm('Live security sysupgrade on this host? Prefer dry-run first.')) return
@@ -742,110 +743,110 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
                     }),
                   })
                   setMsg(`task ${r.id}`)
-                } catch (ex) { setMsg((ex as Error).message) }
+                } catch (ex) { setMsg(errText(ex)) }
               }}>{t('sysupgradeLive')}</button>
             </div>
           )}
-          <p className="muted text-xs mt-1">Config backup includes whitelist paths plus assigned template config_paths (must stay under whitelist roots).</p>
-          {!!tplPaths.length && (
-            <p className="muted text-xs">From templates: {tplPaths.join(', ')}</p>
-          )}
+          <p className="muted text-xs mt-2">{t('configBackupHint')}</p>
+          {!!tplPaths.length && <p className="muted text-xs">{t('fromTemplates')}: {tplPaths.join(', ')}</p>}
         </div>
       )}
-      <div className="card">
-        <h3 className="mb-2">{t('containers')}</h3>
-        <div className="flex gap-2 mb-2">
-          <button className="btn secondary" disabled={readOnly} onClick={() => backupCfg(false)} title={backupPaths.slice(0, 12).join('\n')}>
-            {t('backupConfigs')}{backupPaths.length ? ` (${backupPaths.length})` : ''}
-          </button>
-          <button className="btn secondary" disabled={readOnly} onClick={() => setRestoreOpen((v) => !v)}>{t('restoreConfigs')}</button>
-        </div>
-        {restoreOpen && (
-          <div className="mb-3 p-2 border border-[var(--border)] rounded text-sm space-y-2">
-            <div className="field !mb-0">
-              <label>{t('restoreStamp')}</label>
-              {!!stamps.length && (
-                <select className="mb-1" value={stamps.includes(restoreStamp) ? restoreStamp : ''} onChange={(e) => setRestoreStamp(e.target.value)} disabled={readOnly}>
-                  <option value="">— select —</option>
-                  {stamps.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              )}
-              <input value={restoreStamp} onChange={(e) => setRestoreStamp(e.target.value)} placeholder="20240101120000" disabled={readOnly} />
-            </div>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={restoreDry} onChange={(e) => setRestoreDry(e.target.checked)} disabled={readOnly} />
-              {t('dryRun')}
-            </label>
-            <div className="flex gap-2">
-              <button className="btn" disabled={readOnly} onClick={() => restoreCfg(false)}>{t('restore')}</button>
-              <button className="btn secondary" onClick={() => setRestoreOpen(false)}>{t('cancel')}</button>
-            </div>
+      <div className="grid md:grid-cols-2 gap-4">
+        <div>
+          <p className="stat-section-label">{t('containers')}</p>
+          <div className="settings-actions !mt-0 mb-2">
+            <button className="btn secondary" disabled={readOnly} onClick={() => backupCfg(false)} title={backupPaths.slice(0, 12).join('\n')}>
+              {t('backupConfigs')}{backupPaths.length ? ` (${backupPaths.length})` : ''}
+            </button>
+            <button className="btn secondary" disabled={readOnly} onClick={() => setRestoreOpen((v) => !v)}>{t('restoreConfigs')}</button>
+            <button className="btn secondary" onClick={async () => {
+              try {
+                const res = await api<{ output: string }>(`/api/vps/${id}/docker/query`, { method: 'POST', body: JSON.stringify({ action: 'stats' }) })
+                setLogText(res.output)
+              } catch (ex) { setMsg(errText(ex)) }
+            }}>{t('dockerStats')}</button>
+            <button className="btn secondary" onClick={async () => {
+              try {
+                const res = await api<{ output: string }>(`/api/vps/${id}/docker/query`, { method: 'POST', body: JSON.stringify({ action: 'images' }) })
+                setLogText(res.output)
+              } catch (ex) { setMsg(errText(ex)) }
+            }}>{t('dockerImages')}</button>
+            <button className="btn secondary" disabled={readOnly} onClick={() => danger('image_prune', '')}>{t('pruneDangling')}</button>
           </div>
-        )}
-        <div className="flex gap-2 mb-2">
-          <button className="btn secondary" onClick={async () => {
-            try {
-              const res = await api<{ output: string }>(`/api/vps/${id}/docker/query`, { method: 'POST', body: JSON.stringify({ action: 'stats' }) })
-              setLogText(res.output)
-            } catch (ex) { setMsg((ex as Error).message) }
-          }}>Stats</button>
-          <button className="btn secondary" onClick={async () => {
-            try {
-              const res = await api<{ output: string }>(`/api/vps/${id}/docker/query`, { method: 'POST', body: JSON.stringify({ action: 'images' }) })
-              setLogText(res.output)
-            } catch (ex) { setMsg((ex as Error).message) }
-          }}>Images</button>
-          <button className="btn secondary" disabled={readOnly} onClick={() => danger('image_prune', '')}>Prune dangling</button>
-        </div>
-        {containers.map((line) => {
-          const name = line.split('|')[0]
-          return (
-            <div key={line} className="flex gap-2 items-center text-sm py-1">
-              <span className={`flex-1 truncate ${bad(line) ? 'error' : ''}`}>{line}</span>
-              <button className="btn secondary" onClick={() => logs('docker', name)}>Logs</button>
-              <button className="btn secondary" disabled={readOnly} onClick={() => act('docker', 'restart', name)}>Restart</button>
-              <button className="btn secondary" disabled={readOnly} onClick={() => danger('rm', name)}>Delete</button>
-            </div>
-          )
-        })}
-        {!containers.length && <p className="muted text-sm">No containers in last scan.</p>}
-        <div className="mt-3 flex flex-wrap gap-2 items-end">
-          <div className="field !mb-0"><label>Compose dir</label><input value={dir} onChange={(e) => setDir(e.target.value)} disabled={readOnly} /></div>
-          <button className="btn secondary" disabled={readOnly} onClick={() => run('compose_pull_up', dir, { dry_run: true })}>Config</button>
-          <button className="btn secondary" disabled={readOnly} onClick={() => run('compose_pull_up', dir)}>Pull and up</button>
-          <button className="btn secondary" disabled={readOnly} onClick={() => danger('compose_down', dir)}>Down</button>
-        </div>
-        <div className="mt-2 flex gap-2 items-end">
-          <div className="field !mb-0"><label>Volume</label><input value={volume} onChange={(e) => setVolume(e.target.value)} disabled={readOnly} /></div>
-          <button className="btn secondary" onClick={() => danger('volume_rm', volume)} disabled={readOnly || !volume}>Delete volume</button>
-        </div>
-      </div>
-      <div className="card">
-        <h3 className="mb-2">{t('systemd')}</h3>
-        {!!failed.length && (
-          <div className="mb-3">
-            <p className="error text-sm mb-1">Failed</p>
-            {failed.map((u) => (
-              <div key={u} className="flex gap-2 items-center text-sm py-1">
-                <span className="flex-1">{u}</span>
-                <span className="muted text-xs">{field('systemd_fail_reason').split(';').find((r) => r.startsWith(u + '='))?.split('=')[1]}</span>
-                <button className="btn secondary" disabled={readOnly} onClick={() => act('systemd', 'restart', u.endsWith('.service') ? u : u + '.service')}>Restart</button>
+          {restoreOpen && (
+            <div className="ops-soft mb-3 text-sm space-y-2">
+              <div className="field !mb-0">
+                <label>{t('restoreStamp')}</label>
+                {!!stamps.length && (
+                  <select className="mb-1" value={stamps.includes(restoreStamp) ? restoreStamp : ''} onChange={(e) => setRestoreStamp(e.target.value)} disabled={readOnly}>
+                    <option value="">— {t('selectStamp')} —</option>
+                    {stamps.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                )}
+                <input value={restoreStamp} onChange={(e) => setRestoreStamp(e.target.value)} placeholder="20240101120000" disabled={readOnly} />
               </div>
-            ))}
+              <label className="check-row !mb-0">
+                <input type="checkbox" checked={restoreDry} onChange={(e) => setRestoreDry(e.target.checked)} disabled={readOnly} />
+                {t('dryRun')}
+              </label>
+              <div className="settings-actions !mt-0">
+                <button className="btn" disabled={readOnly} onClick={() => restoreCfg(false)}>{t('restore')}</button>
+                <button className="btn secondary" onClick={() => setRestoreOpen(false)}>{t('cancel')}</button>
+              </div>
+            </div>
+          )}
+          {containers.map((line) => {
+            const name = line.split('|')[0]
+            return (
+              <div key={line} className="ops-service-row">
+                <span className="flex-1 truncate min-w-0">{line}</span>
+                {bad(line) ? <span className="badge err">bad</span> : <span className="badge ok">ok</span>}
+                <button className="btn secondary" onClick={() => logs('docker', name)}>{t('logs')}</button>
+                <button className="btn secondary" disabled={readOnly} onClick={() => act('docker', 'restart', name)}>{t('restart')}</button>
+                <button className="btn secondary" disabled={readOnly} onClick={() => danger('rm', name)}>{t('delete')}</button>
+              </div>
+            )
+          })}
+          {!containers.length && <p className="muted text-sm">{t('noContainers')}</p>}
+          <div className="mt-3 flex flex-wrap gap-2 items-end">
+            <div className="field !mb-0"><label>{t('composeDir')}</label><input value={dir} onChange={(e) => setDir(e.target.value)} disabled={readOnly} /></div>
+            <button className="btn secondary" disabled={readOnly} onClick={() => run('compose_pull_up', dir, { dry_run: true })}>{t('composeConfig')}</button>
+            <button className="btn secondary" disabled={readOnly} onClick={() => run('compose_pull_up', dir)}>{t('composePullUp')}</button>
+            <button className="btn secondary" disabled={readOnly} onClick={() => danger('compose_down', dir)}>{t('composeDown')}</button>
           </div>
-        )}
-        {units.slice(0, 30).map((u) => (
-          <div key={u} className="flex gap-2 items-center text-sm py-1">
-            <span className="flex-1">{u}</span>
-            <button className="btn secondary" onClick={() => logs('systemd', u.endsWith('.service') ? u : u + '.service')}>Logs</button>
-            <button className="btn secondary" disabled={readOnly} onClick={() => act('systemd', 'restart', u.endsWith('.service') ? u : u + '.service')}>Restart</button>
+          <div className="mt-2 flex flex-wrap gap-2 items-end">
+            <div className="field !mb-0"><label>{t('volume')}</label><input value={volume} onChange={(e) => setVolume(e.target.value)} disabled={readOnly} /></div>
+            <button className="btn secondary" onClick={() => danger('volume_rm', volume)} disabled={readOnly || !volume}>{t('deleteVolume')}</button>
           </div>
-        ))}
-        {!units.length && <p className="muted text-sm">No units in last scan.</p>}
-        {msg.startsWith('task ') && <p className="muted mt-2"><Link to={`/tasks/${msg.replace('task ', '')}`}>{msg}</Link></p>}
-        {msg && !msg.startsWith('task ') && <p className="error text-sm mt-2">{msg}</p>}
+        </div>
+        <div>
+          <p className="stat-section-label">{t('systemd')}</p>
+          {!!failed.length && (
+            <div className="mb-3">
+              <p className="text-sm mb-1"><span className="badge err">{t('failedUnits')}</span></p>
+              {failed.map((u) => (
+                <div key={u} className="ops-service-row">
+                  <span className="flex-1 min-w-0">{u}</span>
+                  <span className="muted text-xs">{field('systemd_fail_reason').split(';').find((r) => r.startsWith(u + '='))?.split('=')[1]}</span>
+                  <button className="btn secondary" disabled={readOnly} onClick={() => act('systemd', 'restart', u.endsWith('.service') ? u : u + '.service')}>{t('restart')}</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {units.slice(0, 30).map((u) => (
+            <div key={u} className="ops-service-row">
+              <span className="flex-1 min-w-0">{u}</span>
+              <span className="badge ok">ok</span>
+              <button className="btn secondary" onClick={() => logs('systemd', u.endsWith('.service') ? u : u + '.service')}>{t('logs')}</button>
+              <button className="btn secondary" disabled={readOnly} onClick={() => act('systemd', 'restart', u.endsWith('.service') ? u : u + '.service')}>{t('restart')}</button>
+            </div>
+          ))}
+          {!units.length && <p className="muted text-sm">{t('noUnits')}</p>}
+        </div>
       </div>
-      {logText && <pre className="card md:col-span-2 text-xs whitespace-pre-wrap max-h-64 overflow-auto">{logText}</pre>}
+      {msg.startsWith('task ') && <p className="muted mt-3"><Link to={`/tasks/${msg.replace('task ', '')}`}>{msg}</Link></p>}
+      {msg && !msg.startsWith('task ') && <p className="error text-sm mt-3">{msg}</p>}
+      {logText && <pre className="ops-soft mt-3 text-xs whitespace-pre-wrap max-h-64 overflow-auto">{logText}</pre>}
     </div>
   )
 }
@@ -1560,23 +1561,26 @@ export function ExpectationsPanel({ id }: { id: string }) {
   const [picked, setPicked] = useState<number[]>([])
   const [gaps, setGaps] = useState<Gap[]>([])
   const [msg, setMsg] = useState('')
+  const [saved, setSaved] = useState(false)
   const load = async () => {
     const [templates, exp] = await Promise.all([
       api<Template[]>('/api/templates'),
       api<{ assigned: Template[]; gaps: Gap[] }>(`/api/vps/${id}/expectations`),
     ])
     setAll(templates ?? [])
-    setPicked((exp.assigned ?? []).map((t) => t.id))
+    setPicked((exp.assigned ?? []).map((tpl) => tpl.id))
     setGaps(exp.gaps ?? [])
   }
-  useEffect(() => { load().catch((ex) => setMsg((ex as Error).message)) }, [id])
+  useEffect(() => { load().catch((ex) => setMsg(errText(ex))) }, [id])
   const toggle = (tid: number) => setPicked((cur) => cur.includes(tid) ? cur.filter((x) => x !== tid) : [...cur, tid])
   const save = async () => {
     setMsg('')
+    setSaved(false)
     try {
       await api(`/api/vps/${id}/expectations`, { method: 'PUT', body: JSON.stringify({ template_ids: picked }) })
       await load()
-    } catch (ex) { setMsg((ex as Error).message) }
+      setSaved(true)
+    } catch (ex) { setMsg(errText(ex)) }
   }
   const pathsLabel = (raw?: string) => {
     try {
@@ -1586,27 +1590,46 @@ export function ExpectationsPanel({ id }: { id: string }) {
   }
   return (
     <div className="card mt-4" id="expectations">
-      <h3 className="mb-2">{t('expectedServices')}</h3>
-      {all.map((t) => (
-        <label key={t.id} className="flex gap-2 text-sm py-1">
-          <input type="checkbox" checked={picked.includes(t.id)} onChange={() => toggle(t.id)} />
-          {t.name} <span className="muted">{t.service_type}</span>
-          {pathsLabel(t.config_paths) && <span className="muted text-xs">· {pathsLabel(t.config_paths)}</span>}
-        </label>
-      ))}
-      {!all.length && <p className="muted text-sm">No templates yet.</p>}
-      <button className="btn secondary mt-2" onClick={save}>Save expectations</button>
-      {gaps.map((g) => (
-        <div key={g.template} className="text-sm mt-2">
-          <p className="error">{g.template}: {g.actual}</p>
-          <p className="muted text-xs">
-            Depends on: {(g.depends_on?.length ? g.depends_on : []).join(', ') || '—'}
-            {' · '}May affect: {(g.depended_on_by?.length ? g.depended_on_by : []).join(', ') || '—'}
-          </p>
-          {pathsLabel(g.config_paths) && <p className="muted text-xs">Config paths: {pathsLabel(g.config_paths)}</p>}
+      <div className="page-toolbar !mb-3">
+        <h3 className="form-section-title !mb-0">{t('expectedServices')}</h3>
+        <span className="badge">{t('assigned')} {picked.length}</span>
+        {gaps.length ? <span className="badge warn">{t('gaps')} {gaps.length}</span> : null}
+        <button className="btn secondary" onClick={save}>{t('saveExpectations')}</button>
+      </div>
+      <div className="space-y-1 mb-2">
+        {all.map((tpl) => (
+          <label key={tpl.id} className="check-row">
+            <input type="checkbox" checked={picked.includes(tpl.id)} onChange={() => toggle(tpl.id)} />
+            <span>{tpl.name}</span>
+            <span className="badge">{tpl.service_type}</span>
+            {pathsLabel(tpl.config_paths) && <span className="muted text-xs">· {pathsLabel(tpl.config_paths)}</span>}
+          </label>
+        ))}
+      </div>
+      {!all.length && (
+        <p className="muted text-sm mb-2">
+          {t('noTemplates')} <Link to="/templates">{t('templates')}</Link>
+        </p>
+      )}
+      {!!gaps.length && (
+        <div className="ops-soft mt-2">
+          <p className="stat-section-label">{t('expectationGaps')}</p>
+          {gaps.map((g) => (
+            <div key={g.template} className="ops-service-row !items-start">
+              <div className="flex-1 min-w-0 text-sm">
+                <p className="mb-0.5"><span className="badge err">{g.template}</span> {g.actual}</p>
+                <p className="muted text-xs mb-0">
+                  {t('dependsOn')}: {(g.depends_on?.length ? g.depends_on : []).join(', ') || '—'}
+                  {' · '}{t('mayAffect')}: {(g.depended_on_by?.length ? g.depended_on_by : []).join(', ') || '—'}
+                </p>
+                {pathsLabel(g.config_paths) && <p className="muted text-xs mb-0">{t('configPaths')}: {pathsLabel(g.config_paths)}</p>}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
-      {msg && <p className="error text-sm">{msg}</p>}
+      )}
+      {saved && !msg && <p className="muted text-sm mt-2"><span className="badge ok">{t('save')}</span></p>}
+      {msg && <p className="error text-sm mt-2">{msg}</p>}
     </div>
   )
 }
