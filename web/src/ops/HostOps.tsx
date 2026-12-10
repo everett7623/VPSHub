@@ -38,10 +38,10 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
   const confirmImpact = async (lookup: string, action: string, name: string) => {
     try {
       const imp = await api<{ depends_on: string[]; depended_on_by: string[] }>(`/api/services/impact?name=${encodeURIComponent(lookup)}`)
-      const deps = (imp.depends_on ?? []).join(', ') || 'none'
-      const affect = (imp.depended_on_by ?? []).join(', ') || 'none'
+      const deps = (imp.depends_on ?? []).join(', ') || t('none')
+      const affect = (imp.depended_on_by ?? []).join(', ') || t('none')
       if ((imp.depends_on?.length || imp.depended_on_by?.length) &&
-        !confirm(`${action} ${name}\nDepends on: ${deps}\nMay affect: ${affect}\nContinue?`)) {
+        !confirm(`${action} ${name}\n${t('dependsOn')}: ${deps}\n${t('mayAffect')}: ${affect}`)) {
         return false
       }
     } catch { /* impact optional */ }
@@ -211,7 +211,7 @@ export function HostOps({ id, refresh = 0, opMode = 'normal_tasks' }: { id: stri
                 } catch (ex) { setMsg(errText(ex)) }
               }}>{t('sysupgradeSecurity')}</button>
               <button className="btn secondary" disabled={readOnly} onClick={async () => {
-                if (!confirm('Live security sysupgrade on this host? Prefer dry-run first.')) return
+                if (!confirm(t('confirmLiveSysupgrade'))) return
                 try {
                   const r = await api<{ id: string }>('/api/tasks', {
                     method: 'POST',

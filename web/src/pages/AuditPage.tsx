@@ -60,7 +60,7 @@ export function AuditPage() {
       })
     } finally { setLoadingMore(false) }
   }
-  const [chain, setChain] = useState('')
+  const [chain, setChain] = useState<{ ok: boolean; text: string } | null>(null)
   const auditRiskBadge = (r?: string) => (r === 'high' || r === 'critical' ? 'err' : r === 'medium' ? 'warn' : '')
   const auditResultBadge = (r?: string) => {
     if (!r) return ''
@@ -73,12 +73,12 @@ export function AuditPage() {
       <div className="page-toolbar">
         <h2 className="text-xl">{t('audit')}</h2>
         <select className="field" style={{ width: 200 }} value={action} onChange={(e) => setAction(e.target.value)}>
-          <option value="">All actions</option>
+          <option value="">{t('allActions')}</option>
           {(actions.data ?? []).map((a) => <option key={a} value={a}>{a}</option>)}
         </select>
-        <input className="field" style={{ width: 120 }} placeholder="Actor" value={actor} onChange={(e) => setActor(e.target.value)} />
+        <input className="field" style={{ width: 120 }} placeholder={t('actor')} value={actor} onChange={(e) => setActor(e.target.value)} />
         <select className="field" style={{ width: 120 }} value={risk} onChange={(e) => setRisk(e.target.value)}>
-          <option value="">All risk</option>
+          <option value="">{t('allRisk')}</option>
           <option value="low">low</option>
           <option value="medium">medium</option>
           <option value="high">high</option>
@@ -90,7 +90,7 @@ export function AuditPage() {
           const sp = new URLSearchParams(window.location.search)
           if (v) sp.set('result', v); else sp.delete('result')
           const qstr = sp.toString()
-          window.history.replaceState(null, '', qstr ? `/audit?${qstr}` : '/audit')
+          window.history.replaceState(null, '', apiUrl(qstr ? `/audit?${qstr}` : '/audit'))
         }}>
           <option value="">{t('allResults')}</option>
           <option value="success">{t('resultOK')}</option>
@@ -100,12 +100,12 @@ export function AuditPage() {
         <button className="btn secondary" onClick={async () => {
           try {
             const r = await api<{ ok: boolean }>('/api/audit/verify')
-            setChain(r.ok ? 'Hash chain intact' : 'Hash chain mismatch')
-          } catch (ex) { setChain((ex as Error).message) }
-        }}>Verify chain</button>
+            setChain({ ok: r.ok, text: r.ok ? t('chainIntact') : t('chainMismatch') })
+          } catch (ex) { setChain({ ok: false, text: (ex as Error).message }) }
+        }}>{t('verifyChain')}</button>
         <button className="btn secondary" onClick={async () => {
           const res = await fetch(apiUrl(`/api/audit/export?${qs.toString()}`), { credentials: 'include' })
-          if (!res.ok) { setChain('export failed'); return }
+          if (!res.ok) { setChain({ ok: false, text: t('exportFailed') }); return }
           const blob = await res.blob()
           const url = URL.createObjectURL(blob)
           const a = document.createElement('a')
@@ -117,12 +117,12 @@ export function AuditPage() {
       </div>
       {chain && (
         <p className="mb-2 text-sm">
-          <span className={`badge ${/intact/i.test(chain) ? 'ok' : 'err'}`}>{chain}</span>
+          <span className={`badge ${chain.ok ? 'ok' : 'err'}`}>{chain.text}</span>
         </p>
       )}
       <div className="card overflow-x-auto">
         <table className="table">
-          <thead><tr><th>Time</th><th>Actor</th><th>IP</th><th>Action</th><th>Target</th><th>Task</th><th>Risk</th><th>Result</th><th>Detail</th></tr></thead>
+          <thead><tr><th>{t('when')}</th><th>{t('actor')}</th><th>IP</th><th>{t('action')}</th><th>{t('target')}</th><th>{t('task')}</th><th>{t('risk')}</th><th>{t('result')}</th><th>{t('detail')}</th></tr></thead>
           <tbody>
             {rows.map((e) => (
               <tr key={e.id}>

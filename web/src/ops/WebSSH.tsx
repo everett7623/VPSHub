@@ -3,6 +3,7 @@ import { FitAddon } from '@xterm/addon-fit'
 import { Terminal } from '@xterm/xterm'
 import '@xterm/xterm/css/xterm.css'
 import { api, wsUrl } from '../api'
+import { t } from '../i18n'
 import { csrf } from '../lib/opsActions'
 
 export function WebSSH({ id, enabled }: { id: string; enabled: boolean }) {
@@ -58,15 +59,15 @@ export function WebSSH({ id, enabled }: { id: string; enabled: boolean }) {
           else term.write(new Uint8Array(ev.data as ArrayBuffer))
         }
         term.onData((d) => { if (ws.readyState === WebSocket.OPEN) ws.send(d) })
-      }}>Connect</button>
+      }}>{t('connect')}</button>
       <div className="flex gap-2 mb-2 items-end flex-wrap">
-        <div className="field !mb-0"><label>Approved snippet</label>
+        <div className="field !mb-0"><label>{t('approvedSnippet')}</label>
           <select value={scriptId} onChange={(e) => setScriptId(e.target.value)}>
             <option value="">—</option>
             {scripts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
         </div>
-        <button className="btn secondary" onClick={sendSnippet}>Send to terminal</button>
+        <button className="btn secondary" onClick={sendSnippet}>{t('sendToTerminal')}</button>
       </div>
       {snipMsg && <p className="muted text-sm mb-2">{snipMsg}</p>}
       <div ref={ref} className="h-80 bg-black" />

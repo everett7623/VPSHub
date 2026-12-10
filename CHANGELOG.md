@@ -2,6 +2,14 @@
 
 All notable changes to VPSHub are documented in this file.
 
+## Unreleased (v0.2.0-beta.2)
+
+### Polish & CI
+- Complete bilingual (`zh-CN` / `en-US`) coverage across all frontend pages and ops components, enforced at compile time via `Record<MsgKey, string>` in `web/src/i18n.ts`.
+- Fix remaining `base_path` URL leaks in browser history filter updates (`window.history.replaceState`) and session-revocation redirects (`location.href`).
+- Fix `Sparkline` fallback accent color to Harbor Teal (`#0f766e`) per `DESIGN.md` and keep `web/dist/.gitkeep` newline consistent across builds.
+- Upgrade GitHub Actions (`actions/checkout@v7`, `actions/setup-go@v7`, `actions/setup-node@v7`) to eliminate Node.js 20 deprecation notices and add tag-triggered `.github/workflows/release.yml` for automated multi-arch Linux releases.
+
 ## v0.2.0-beta.1 (2026-12)
 
 ### Security & Reliability

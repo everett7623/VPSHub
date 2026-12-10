@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, formatApiError, unlockViewToken } from '../api'
+import { api, apiUrl, formatApiError, unlockViewToken } from '../api'
 import type { Provider, VPS, Website } from '../api'
 import { t } from '../i18n'
 import { Shell } from '../components/Shell'
@@ -54,7 +54,7 @@ export function ProvidersPage() {
           <div className="field !mb-0"><label>{t('name')}</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
           <div className="field !mb-0"><label>{t('website')}</label><input value={website} onChange={(e) => setWebsite(e.target.value)} /></div>
           <div className="field !mb-0"><label>{t('contact')}</label><input value={contact} onChange={(e) => setContact(e.target.value)} /></div>
-          <div className="field !mb-0"><label>{t('privateNotes')}</label><input value={privateNotes} onChange={(e) => setPrivateNotes(e.target.value)} placeholder="encrypted at rest" /></div>
+          <div className="field !mb-0"><label>{t('privateNotes')}</label><input value={privateNotes} onChange={(e) => setPrivateNotes(e.target.value)} placeholder={t('encryptedAtRest')} /></div>
         </div>
         <div className="settings-actions">
           <button className="btn" onClick={create}>{t('create')}</button>
@@ -70,7 +70,7 @@ export function ProvidersPage() {
               <tr key={p.id}>
                 <td>
                   {p.name}
-                  {p.has_private_notes ? <span className="badge warn ml-1">private</span> : null}
+                  {p.has_private_notes ? <span className="badge warn ml-1">{t('privateBadge')}</span> : null}
                   {p.notes ? <div className="muted text-xs truncate max-w-[12rem]">{p.notes}</div> : null}
                 </td>
                 <td className="muted text-sm">{p.website || '—'}</td>
@@ -83,31 +83,31 @@ export function ProvidersPage() {
                 <td className="flex flex-wrap gap-1">
                   {p.has_private_notes && <button className="btn secondary" onClick={() => reveal(p.id)}>{t('reveal')}</button>}
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Name', p.name)
+                    const next = prompt(t('name'), p.name)
                     if (next == null || !next.trim()) return
                     await putProvider(p, { name: next.trim() })
-                  }}>Name</button>
+                  }}>{t('name')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Website URL', p.website || '')
+                    const next = prompt(t('website'), p.website || '')
                     if (next == null) return
                     await putProvider(p, { website: next })
-                  }}>Site</button>
+                  }}>{t('siteShort')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Contact', p.contact || '')
+                    const next = prompt(t('contact'), p.contact || '')
                     if (next == null) return
                     await putProvider(p, { contact: next })
-                  }}>Contact</button>
+                  }}>{t('contact')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Public notes', p.notes || '')
+                    const next = prompt(t('notes'), p.notes || '')
                     if (next == null) return
                     await putProvider(p, { notes: next })
-                  }}>Notes</button>
+                  }}>{t('notes')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Private notes (vault; blank keeps existing)')
+                    const next = prompt(t('promptPrivateNotes'))
                     if (!next) return
                     try { await putProvider(p, { private_notes: next }) }
                     catch (ex) { setMsg((ex as Error).message) }
-                  }}>Private notes</button>
+                  }}>{t('privateNotes')}</button>
                   <button className="btn secondary" onClick={async () => {
                     if (!confirm(t('confirmDeleteProvider').replace('{name}', p.name))) return
                     await api(`/api/providers/${p.id}`, { method: 'DELETE' })
@@ -186,7 +186,7 @@ export function WebsitesPage() {
           const sp = new URLSearchParams(window.location.search)
           if (v) sp.set('filter', v); else sp.delete('filter')
           const qstr = sp.toString()
-          window.history.replaceState(null, '', qstr ? `/websites?${qstr}` : '/websites')
+          window.history.replaceState(null, '', apiUrl(qstr ? `/websites?${qstr}` : '/websites'))
         }}>
           <option value="">{t('filterAll')}</option>
           <option value="probe_fail">{t('probeFail')}</option>
@@ -223,9 +223,9 @@ export function WebsitesPage() {
               <option value="archived">archived</option>
             </select>
           </div>
-          <div className="field !mb-0"><label>Panel type</label><input value={panelType} onChange={(e) => setPanelType(e.target.value)} /></div>
-          <div className="field !mb-0"><label>Panel URL</label><input value={panelURL} onChange={(e) => setPanelURL(e.target.value)} /></div>
-          <div className="field !mb-0"><label>Panel user</label><input value={panelUser} onChange={(e) => setPanelUser(e.target.value)} /></div>
+          <div className="field !mb-0"><label>{t('panelType')}</label><input value={panelType} onChange={(e) => setPanelType(e.target.value)} /></div>
+          <div className="field !mb-0"><label>{t('panelUrl')}</label><input value={panelURL} onChange={(e) => setPanelURL(e.target.value)} /></div>
+          <div className="field !mb-0"><label>{t('panelUser')}</label><input value={panelUser} onChange={(e) => setPanelUser(e.target.value)} /></div>
         </div>
         <div className="settings-actions">
           <button className="btn" onClick={create}>{t('create')}</button>
@@ -267,42 +267,42 @@ export function WebsitesPage() {
                       }),
                     })
                     list.refetch()
-                  }}>{w.http_probe_enabled ? 'Probe off' : 'Probe on'}</button>
+                  }}>{w.http_probe_enabled ? t('probeOff') : t('probeOn')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const url = prompt('Probe URL (blank = https://domain)', w.http_probe_url || '')
+                    const url = prompt(t('promptProbeUrl'), w.http_probe_url || '')
                     if (url == null) return
                     await api(`/api/websites/${w.id}`, {
                       method: 'PUT',
                       body: JSON.stringify({ ...w, http_probe_url: url }),
                     })
                     list.refetch()
-                  }}>Probe URL</button>
+                  }}>{t('probeUrl')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Expiry YYYY-MM-DD', w.expiry_date || '')
+                    const next = prompt(`${t('expiry')} YYYY-MM-DD`, w.expiry_date || '')
                     if (next == null) return
                     await api(`/api/websites/${w.id}`, {
                       method: 'PUT',
                       body: JSON.stringify({ ...w, expiry_date: next || null }),
                     })
                     list.refetch()
-                  }}>Expiry</button>
+                  }}>{t('expiry')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const next = prompt('Panel username', w.panel_username || '')
+                    const next = prompt(t('panelUser'), w.panel_username || '')
                     if (next == null) return
                     await api(`/api/websites/${w.id}`, {
                       method: 'PUT',
                       body: JSON.stringify({ ...w, panel_username: next }),
                     })
                     list.refetch()
-                  }}>Panel user</button>
+                  }}>{t('panelUser')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    const pw = prompt('Panel password to store (encrypted)')
+                    const pw = prompt(t('promptPanelPw'))
                     if (!pw) return
                     try {
                       await api(`/api/websites/${w.id}/password`, { method: 'POST', body: JSON.stringify({ password: pw }) })
                       list.refetch()
                     } catch (ex) { alert((ex as Error).message) }
-                  }}>Set panel pw</button>
+                  }}>{t('setPanelPw')}</button>
                   <button className="btn secondary" onClick={async () => {
                     try {
                       const token = await unlockViewToken()
@@ -314,12 +314,12 @@ export function WebsitesPage() {
                       const msg = formatApiError(ex)
                       alert(msg === 'vault_locked' ? t('vaultLockedHint') : msg)
                     }
-                  }}>Reveal pw</button>
+                  }}>{t('revealPw')}</button>
                   <button className="btn secondary" onClick={async () => {
                     if (!confirm(t('confirmDeleteWebsite').replace('{name}', w.name))) return
                     await api(`/api/websites/${w.id}`, { method: 'DELETE' })
                     list.refetch()
-                  }}>Delete</button>
+                  }}>{t('delete')}</button>
                 </td>
               </tr>
             ))}

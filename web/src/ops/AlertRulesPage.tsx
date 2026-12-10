@@ -59,18 +59,18 @@ export function AlertRulesPage({ shell }: { shell: (n: ReactNode) => ReactNode }
     <div>
       <h2 className="text-xl mb-3">{t('alertRules')}</h2>
       <p className="muted text-sm mb-3">
-        Disabled rules of a kind suppress that kind. Channels: webhook, telegram, smtp.
+        {t('alertRulesHint')}
       </p>
       <div className="card mb-4">
         <h3 className="form-section-title">{t('newAlertRule')}</h3>
         <div className="flex flex-wrap gap-2 items-end">
-          <div className="field !mb-0"><label>Name</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div className="field !mb-0"><label>Kind</label>
+          <div className="field !mb-0"><label>{t('name')}</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field !mb-0"><label>{t('kind')}</label>
             <select value={kind} onChange={(e) => setKind(e.target.value)}>
               {kinds.map((k) => <option key={k} value={k}>{k}</option>)}
             </select>
           </div>
-          <div className="field !mb-0"><label>Threshold</label>
+          <div className="field !mb-0"><label>{t('threshold')}</label>
             <input style={{ width: 88 }} value={threshold} onChange={(e) => setThreshold(e.target.value)} placeholder="e.g. 90" /></div>
           <button className="btn" onClick={async () => {
             const body: Record<string, unknown> = {
@@ -87,7 +87,7 @@ export function AlertRulesPage({ shell }: { shell: (n: ReactNode) => ReactNode }
       <p className="stat-section-label">{t('catalog')}</p>
       <div className="card">
         <table className="table">
-          <thead><tr><th>Name</th><th>Kind</th><th>Days</th><th>Threshold</th><th>Channels</th><th>Enabled</th><th></th></tr></thead>
+          <thead><tr><th>{t('name')}</th><th>{t('kind')}</th><th>{t('days')}</th><th>{t('threshold')}</th><th>{t('channels')}</th><th>{t('status')}</th><th></th></tr></thead>
           <tbody>
             {rules.map((r) => (
               <tr key={r.id} className={r.enabled ? undefined : 'is-quiet'}>
@@ -128,8 +128,8 @@ export function AlertRulesPage({ shell }: { shell: (n: ReactNode) => ReactNode }
                   </button>
                 </td>
                 <td className="flex flex-wrap gap-1">
-                  <button className="btn secondary" onClick={() => save(r, {})}>Save</button>
-                  <button className="btn secondary" onClick={async () => { await api(`/api/alert-rules/${r.id}`, { method: 'DELETE' }); load() }}>Delete</button>
+                  <button className="btn secondary" onClick={() => save(r, {})}>{t('save')}</button>
+                  <button className="btn secondary" onClick={async () => { await api(`/api/alert-rules/${r.id}`, { method: 'DELETE' }); load() }}>{t('delete')}</button>
                 </td>
               </tr>
             ))}

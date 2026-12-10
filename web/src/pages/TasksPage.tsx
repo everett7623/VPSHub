@@ -119,7 +119,7 @@ export function TasksPage() {
   const exportTask = async (id: string) => {
     try {
       const res = await fetch(apiUrl(`/api/tasks/${id}/export`), { credentials: 'include' })
-      if (!res.ok) { setMsg('export failed'); return }
+      if (!res.ok) { setMsg(t('exportFailed')); return }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -152,11 +152,11 @@ export function TasksPage() {
       }
       let params: Record<string, string> = {}
       if (advancedJSON || !paramDefs.length) {
-        try { params = JSON.parse(scriptParams || '{}') } catch { setMsg('script params must be JSON'); return }
+        try { params = JSON.parse(scriptParams || '{}') } catch { setMsg(t('paramsMustBeJson')); return }
       } else {
         for (const d of paramDefs) {
           if (d.required && !(paramValues[d.name] || '').trim()) {
-            setMsg(`Missing required param: ${d.name}`)
+            setMsg(t('missingRequiredParam').replace('{name}', d.name))
             return
           }
           if ((paramValues[d.name] || '').trim()) params[d.name] = paramValues[d.name]
@@ -167,7 +167,7 @@ export function TasksPage() {
     if (type === 'sysupgrade') payload = { package_manager: pm, scope, reboot }
     if (type === 'upgrade') payload = { module: moduleName, version, sha256: sha, download_url: url }
     try {
-      const t = await api<{ id: string }>('/api/tasks', {
+      const created = await api<{ id: string }>('/api/tasks', {
         method: 'POST',
         body: JSON.stringify({
           type, vps_ids: ids, dry_run: dry, risk_level: dry ? 'low' : 'high', confirm: !dry,
@@ -181,17 +181,17 @@ export function TasksPage() {
           on_fail: onFail,
         }),
       })
-      setMsg(`Task ${t.id} created`)
+      setMsg(t('taskCreated').replace('{id}', created.id))
       list.refetch()
     } catch (ex) {
       const e = ex as Error & { status?: number; data?: { error?: string; vps?: string } }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await create(true)
         return
       }
       if (e.status === 403 && (e.data?.error === 'op_mode_blocks' || e.message.includes('op_mode'))) {
         setMsg(e.data?.vps
-          ? `Blocked: VPS "${e.data.vps}" op_mode rejects this change (readonly / risk too high)`
+          ? t('blockedByOpMode').replace('{name}', e.data.vps)
           : e.message)
         return
       }
@@ -223,7 +223,7 @@ export function TasksPage() {
           const v = e.target.value
           setStatusFilter(v)
           const url = v ? `/tasks?status=${encodeURIComponent(v)}` : '/tasks'
-          window.history.replaceState(null, '', url)
+          window.history.replaceState(null, '', apiUrl(url))
         }}>
           <option value="">{t('allStatus')}</option>
           <option value="waiting_approval">waiting_approval</option>
@@ -299,11 +299,10 @@ export function TasksPage() {
             </div>
             <label className="flex items-center gap-2 mb-2 text-sm">
               <input type="checkbox" checked={reboot} onChange={(e) => setReboot(e.target.checked)} />
-              Reboot if required (ignored for production)
+              {t('rebootIfRequired')}
             </label>
             <p className="warn text-sm mb-2">
-              System upgrades can restart services, break reverse proxies, and require reboot.
-              Prefer dry-run first; production never auto-reboots. Check maintenance windows before running.
+              {t('sysupgradeWarn')}
             </p>
           </>
         )}
@@ -332,8 +331,8 @@ export function TasksPage() {
                 {selectedModule.config_paths?.length ? ` · configs ${selectedModule.config_paths.join(', ')}` : ''}
               </p>
             )}
-            <p>Depends on: {(impact.data?.depends_on?.length ? impact.data.depends_on : selectedModule?.dependencies)?.join(', ') || 'none'}</p>
-            <p>May affect: {impact.data?.depended_on_by?.join(', ') || 'none listed'}</p>
+            <p>{t('dependsOn')}: {(impact.data?.depends_on?.length ? impact.data.depends_on : selectedModule?.dependencies)?.join(', ') || t('none')}</p>
+            <p>{t('mayAffect')}: {impact.data?.depended_on_by?.join(', ') || t('none')}</p>
             <button className="btn secondary" type="button" onClick={async () => {
               setPlanPreview('')
               try {
@@ -378,8 +377,8 @@ export function TasksPage() {
         </div>
         {!!blockedTargets.length && (
           <p className="warn text-sm mb-2">
-            May be blocked by op_mode: {blockedTargets.map((v) => `${v.name}(${v.op_mode})`).join(', ')}
-            {!dry ? ' — live high-risk needs high_risk_allowed' : ''}
+            {t('mayBeBlockedOpMode')}: {blockedTargets.map((v) => `${v.name}(${v.op_mode})`).join(', ')}
+            {!dry ? t('liveNeedsHighRisk') : ''}
           </p>
         )}
         {type === 'script' && ids.length > 1 && scriptFlags.allow_batch === false && (

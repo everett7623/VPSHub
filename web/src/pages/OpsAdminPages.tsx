@@ -63,7 +63,7 @@ export function AlertsPage() {
             const sp = new URLSearchParams(window.location.search)
             if (v) sp.set('open', '1'); else sp.delete('open')
             const qstr = sp.toString()
-            window.history.replaceState(null, '', qstr ? `/alerts?${qstr}` : '/alerts')
+            window.history.replaceState(null, '', apiUrl(qstr ? `/alerts?${qstr}` : '/alerts'))
           }} />
           {t('openOnly')}
         </label>
@@ -113,7 +113,7 @@ export function BackupsPage() {
     } catch (ex) { setMsg((ex as Error).message) }
   }
   const restore = async (id: number, name: string) => {
-    if (!confirm(`Restore panel DB from ${name}? Writes vpshub.db.restored. Stop panel, then: vpshub restore-db -yes`)) return
+    if (!confirm(t('confirmRestorePanel').replace('{name}', name))) return
     try {
       const r = await api<{ note?: string }>('/api/backup/restore', {
         method: 'POST', body: JSON.stringify({ id, confirm: true }),
@@ -136,10 +136,10 @@ export function BackupsPage() {
         <button className="btn" onClick={run}>{t('createBackup')}</button>
       </div>
       {msg && <p className="muted mb-2 text-sm">{msg}</p>}
-      <p className="muted text-sm mb-3">Newest 7 encrypted panel backups are kept. Restore writes vpshub.db.restored; stop the panel and run <code>vpshub restore-db -yes</code> to swap.</p>
+      <p className="muted text-sm mb-3">{t('backupRetentionHint')}</p>
       <div className="card">
         <table className="table">
-          <thead><tr><th>Name</th><th>Kind</th><th>VPS</th><th>SHA256</th><th>Created</th><th></th></tr></thead>
+          <thead><tr><th>{t('name')}</th><th>{t('kind')}</th><th>{t('vps')}</th><th>SHA256</th><th>{t('createdAt')}</th><th></th></tr></thead>
           <tbody>
             {(list.data ?? []).map((b) => (
               <tr key={b.id}>
@@ -156,7 +156,7 @@ export function BackupsPage() {
                 <td className="flex flex-wrap gap-1">
                   <button className="btn secondary" onClick={async () => {
                     const res = await fetch(apiUrl(`/api/backups/${b.id}/download`), { credentials: 'include' })
-                    if (!res.ok) { setMsg('download failed'); return }
+                    if (!res.ok) { setMsg(t('downloadFailed')); return }
                     const blob = await res.blob()
                     const url = URL.createObjectURL(blob)
                     const a = document.createElement('a')
@@ -242,7 +242,7 @@ export function SettingsPage() {
   const createTok = async () => {
     try {
       const scopes = tokenFull ? ['*'] : tokenScopes
-      if (!scopes.length) { setMsg('Select at least one scope'); return }
+      if (!scopes.length) { setMsg(t('selectOneScope')); return }
       const body: { name: string; expires_in_hours?: number; scopes?: string } = {
         name: tokenName,
         scopes: JSON.stringify(scopes),
@@ -267,7 +267,7 @@ export function SettingsPage() {
   const setupViewPw = async () => {
     try {
       await api('/api/view-password/setup', { method: 'POST', body: JSON.stringify({ password: viewPw, password_confirm: viewPw }) })
-      setMsg('View password configured')
+      setMsg(t('viewPwConfigured'))
       vp.refetch()
     } catch (ex) { setMsg((ex as Error).message) }
   }
@@ -280,61 +280,61 @@ export function SettingsPage() {
         <h3 className="form-section-title">{t('runtime')}</h3>
         <dl className="settings-kv">
           <dt>{t('version')}</dt><dd>{feat.data?.version ?? 'dev'} · {feat.data?.listen ?? '—'}</dd>
-          <dt>AI</dt><dd>{feat.data?.ai_enabled ? <span className="badge ok">advise only</span> : <span className="muted text-sm">{t('aiDisabled')}</span>}</dd>
+          <dt>AI</dt><dd>{feat.data?.ai_enabled ? <span className="badge ok">{t('adviseOnly')}</span> : <span className="muted text-sm">{t('aiDisabled')}</span>}</dd>
           <dt>WebSSH</dt><dd>{feat.data?.webssh_enabled ? <span className="badge ok">on</span> : <span className="badge">off</span>}</dd>
           <dt>SFTP</dt><dd>{feat.data?.sftp_enabled ? <span className="badge ok">on</span> : <span className="badge">off</span>}</dd>
-          <dt>IP whitelist</dt><dd>{feat.data?.ip_whitelist_on ? `on (${feat.data.ip_whitelist_n})` : 'off'}</dd>
-          <dt>Alerts</dt><dd className="text-sm">webhook {feat.data?.alert_webhook ? 'on' : 'off'} · telegram {feat.data?.alert_telegram ? 'on' : 'off'} · smtp {feat.data?.alert_smtp ? 'on' : 'off'}</dd>
+          <dt>{t('ipWhitelist')}</dt><dd>{feat.data?.ip_whitelist_on ? `on (${feat.data.ip_whitelist_n})` : 'off'}</dd>
+          <dt>{t('alerts')}</dt><dd className="text-sm">webhook {feat.data?.alert_webhook ? 'on' : 'off'} · telegram {feat.data?.alert_telegram ? 'on' : 'off'} · smtp {feat.data?.alert_smtp ? 'on' : 'off'}</dd>
           <dt>{t('vault')}</dt><dd>{feat.data?.vault_lock_ttl ?? '—'} · <span className={`badge ${me.data?.vault === 'unlocked' ? 'ok' : 'warn'}`}>{me.data?.vault ?? '—'}</span></dd>
-          <dt>{t('viewPassword')}</dt><dd>{vp.data?.configured ? <span className="badge ok">configured</span> : <span className="badge warn">not set</span>} · <Link to="/vault">{t('vault')}</Link></dd>
-          <dt>Limits</dt><dd className="muted text-sm">SSH max/host={feat.data?.ssh_max_per_host ?? '—'} · output {feat.data?.ssh_max_output ? Math.round(feat.data.ssh_max_output / 1024) + 'KB' : '—'} · task conc {feat.data?.task_max_conc ?? '—'}/{feat.data?.task_prod_conc ?? '—'}</dd>
+          <dt>{t('viewPassword')}</dt><dd>{vp.data?.configured ? <span className="badge ok">{t('configured')}</span> : <span className="badge warn">{t('notSet')}</span>} · <Link to="/vault">{t('vault')}</Link></dd>
+          <dt>{t('limits')}</dt><dd className="muted text-sm">SSH max/host={feat.data?.ssh_max_per_host ?? '—'} · output {feat.data?.ssh_max_output ? Math.round(feat.data.ssh_max_output / 1024) + 'KB' : '—'} · task conc {feat.data?.task_max_conc ?? '—'}/{feat.data?.task_prod_conc ?? '—'}</dd>
           <dt>{t('opsDoc')}</dt><dd className="text-sm"><code>docs/ops-zh.md</code> · <code>/healthz</code></dd>
         </dl>
         <p className="muted text-xs mt-2">{t('featureConfigHint')}</p>
         <div className="settings-actions">
-          <button className="btn secondary" onClick={() => api('/api/probes/run', { method: 'POST' }).then(() => setMsg('probes started'))}>Run probes now</button>
-          <button className="btn secondary" onClick={() => api('/api/alerts/test/smtp', { method: 'POST' }).then(() => setMsg('smtp test sent')).catch((ex) => setMsg((ex as Error).message))}>SMTP test</button>
-          <button className="btn secondary" onClick={() => api('/api/alerts/test/webhook', { method: 'POST' }).then(() => setMsg('webhook test sent')).catch((ex) => setMsg((ex as Error).message))}>Webhook test</button>
-          <button className="btn secondary" onClick={() => api('/api/alerts/test/telegram', { method: 'POST' }).then(() => setMsg('telegram test sent')).catch((ex) => setMsg((ex as Error).message))}>Telegram test</button>
+          <button className="btn secondary" onClick={() => api('/api/probes/run', { method: 'POST' }).then(() => setMsg('probes started'))}>{t('runProbesNow')}</button>
+          <button className="btn secondary" onClick={() => api('/api/alerts/test/smtp', { method: 'POST' }).then(() => setMsg('smtp test sent')).catch((ex) => setMsg((ex as Error).message))}>{t('smtpTest')}</button>
+          <button className="btn secondary" onClick={() => api('/api/alerts/test/webhook', { method: 'POST' }).then(() => setMsg('webhook test sent')).catch((ex) => setMsg((ex as Error).message))}>{t('webhookTest')}</button>
+          <button className="btn secondary" onClick={() => api('/api/alerts/test/telegram', { method: 'POST' }).then(() => setMsg('telegram test sent')).catch((ex) => setMsg((ex as Error).message))}>{t('telegramTest')}</button>
           <button className="btn secondary" onClick={async () => {
-            if (!confirm('Revoke all sessions? You will need to log in again on every browser.')) return
+            if (!confirm(t('confirmRevokeAllSessions'))) return
             try {
               await api('/api/sessions/revoke-all', { method: 'POST' })
               setMsg('All sessions revoked')
-              location.href = '/login'
+              location.href = apiUrl('/login')
             } catch (ex) { setMsg((ex as Error).message) }
-          }}>Revoke all sessions</button>
+          }}>{t('revokeAllSessions')}</button>
         </div>
       </div>
       <div className="card">
         <h3 className="form-section-title">{t('activeSessions')}</h3>
         <table className="table">
-          <thead><tr><th>IP</th><th>Created</th><th>UA</th><th></th></tr></thead>
+          <thead><tr><th>IP</th><th>{t('createdAt')}</th><th>UA</th><th></th></tr></thead>
           <tbody>
             {(sessions.data ?? []).map((s) => (
               <tr key={s.id}>
-                <td>{s.ip || '—'}{s.current ? ' (this)' : ''}</td>
+                <td>{s.ip || '—'}{s.current ? ` (${t('currentSession')})` : ''}</td>
                 <td className="text-xs muted">{new Date(s.created_at).toLocaleString()}</td>
                 <td className="text-xs muted truncate max-w-xs">{s.user_agent || '—'}</td>
                 <td>
                   <button className="btn secondary" onClick={async () => {
                     const r = await api<{ self?: boolean }>(`/api/sessions/${s.id}`, { method: 'DELETE' })
-                    if (r.self) { location.href = '/login'; return }
+                    if (r.self) { location.href = apiUrl('/login'); return }
                     sessions.refetch()
-                  }}>Revoke</button>
+                  }}>{t('revoke')}</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!sessions.data?.length && <p className="muted text-sm">No sessions</p>}
+        {!sessions.data?.length && <p className="muted text-sm">{t('noSessions')}</p>}
       </div>
       <div className="card" id="locks">
         <div className="flex flex-wrap gap-2 items-center mb-2">
           <h3 className="form-section-title flex-1 !mb-0">{t('locks')}</h3>
           {(locks.data?.locks?.length ?? 0) > 0 && (
             <button className="btn secondary" onClick={async () => {
-              if (!confirm('Clear all login locks?')) return
+              if (!confirm(t('confirmClearAllLocks'))) return
               try {
                 const r = await api<{ cleared: number }>('/api/locks/clear-all', { method: 'POST', body: JSON.stringify({ confirm: true }) })
                 locks.refetch()
@@ -343,9 +343,9 @@ export function SettingsPage() {
             }}>{t('clearAllLocks')}</button>
           )}
         </div>
-        <p className="muted text-sm mb-2">Active account/IP locks from failed logins. Clear to allow retry immediately.</p>
+        <p className="muted text-sm mb-2">{t('locksHint')}</p>
         <table className="table">
-          <thead><tr><th>Key</th><th>Until</th><th>Reason</th><th></th></tr></thead>
+          <thead><tr><th>{t('key')}</th><th>{t('until')}</th><th>{t('reason')}</th><th></th></tr></thead>
           <tbody>
             {(locks.data?.locks ?? []).map((l) => (
               <tr key={l.key}>
@@ -357,22 +357,22 @@ export function SettingsPage() {
                     await api('/api/locks/clear', { method: 'POST', body: JSON.stringify({ key: l.key }) })
                     locks.refetch()
                     setMsg('Lock cleared: ' + l.key)
-                  }}>Clear</button>
+                  }}>{t('clear')}</button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!locks.data?.locks?.length && <p className="muted text-sm mb-3">No active locks</p>}
+        {!locks.data?.locks?.length && <p className="muted text-sm mb-3">{t('noActiveLocks')}</p>}
         <h4 className="text-sm mb-1 mt-3">{t('recentAttempts')}</h4>
         <table className="table">
-          <thead><tr><th>User</th><th>IP</th><th>OK</th><th>When</th></tr></thead>
+          <thead><tr><th>{t('username')}</th><th>IP</th><th>{t('result')}</th><th>{t('when')}</th></tr></thead>
           <tbody>
             {(locks.data?.recent_attempts ?? []).slice(0, 15).map((a) => (
               <tr key={a.id}>
                 <td>{a.username}</td>
                 <td className="text-xs">{a.ip}</td>
-                <td>{a.success ? <span className="badge ok">yes</span> : <span className="badge err">no</span>}</td>
+                <td>{a.success ? <span className="badge ok">{t('resultOK')}</span> : <span className="badge err">{t('resultFail')}</span>}</td>
                 <td className="text-xs muted">{new Date(a.created_at).toLocaleString()}</td>
               </tr>
             ))}
@@ -388,50 +388,50 @@ export function SettingsPage() {
       </div>
       <div className="card">
         <h3 className="form-section-title">{t('viewPassword')}</h3>
-        <p className="muted text-sm mb-2">Independent from login/vault. Required to reveal saved secrets. 5 failures wipe credential copies.</p>
+        <p className="muted text-sm mb-2">{t('viewPwHint')}</p>
         <div className="field"><label>{t('password')}</label><input type="password" value={viewPw} onChange={(e) => setViewPw(e.target.value)} /></div>
-        <button className="btn" onClick={setupViewPw}>Setup / update</button>
+        <button className="btn" onClick={setupViewPw}>{t('setupOrUpdate')}</button>
       </div>
       <div className="card">
         <h3 className="form-section-title">TOTP</h3>
-        <p className="muted text-sm mb-2">Status: {me.data?.totp_enabled ? <span className="badge ok">enabled</span> : <span className="badge warn">pending</span>}</p>
+        <p className="muted text-sm mb-2">{t('status')}: {me.data?.totp_enabled ? <span className="badge ok">{t('enabled')}</span> : <span className="badge warn">{t('pending')}</span>}</p>
         <button className="btn secondary" onClick={async () => {
           try {
             const r = await api<{ totp_url: string; enabled: boolean }>('/api/totp/setup')
             setTotpURL(r.totp_url)
-            setMsg(r.enabled ? 'TOTP already enabled — URL shown for re-scan if needed' : 'Scan URL then confirm code')
+            setMsg(r.enabled ? t('totpEnabledMsg') : t('scanTotpHint'))
           } catch (ex) { setMsg((ex as Error).message) }
-        }}>Show TOTP setup URL</button>
+        }}>{t('showTotpUrl')}</button>
         {totpURL && <p className="text-xs break-all mt-2"><code>{totpURL}</code></p>}
-        <div className="field mt-2"><label>Confirm code</label>
-          <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="6 digits" /></div>
+        <div className="field mt-2"><label>{t('confirmCode')}</label>
+          <input value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder={t('totpPlaceholder')} /></div>
         <button className="btn" onClick={async () => {
           try {
             await api('/api/totp/enable', { method: 'POST', body: JSON.stringify({ code: totpCode }) })
-            setMsg('TOTP enabled')
+            setMsg(t('totpEnabledMsg'))
             setTotpCode('')
             me.refetch()
           } catch (ex) { setMsg((ex as Error).message) }
-        }}>Enable / confirm TOTP</button>
+        }}>{t('enableConfirmTotp')}</button>
       </div>
       <div className="card">
         <h3 className="form-section-title">{t('rotateMaster')}</h3>
-        <div className="field"><label>Old</label><input type="password" value={oldP} onChange={(e) => setOldP(e.target.value)} /></div>
-        <div className="field"><label>New</label><input type="password" value={newP} onChange={(e) => setNewP(e.target.value)} /></div>
-        <button className="btn" onClick={rotate}>Rotate</button>
+        <div className="field"><label>{t('currentPassword')}</label><input type="password" value={oldP} onChange={(e) => setOldP(e.target.value)} /></div>
+        <div className="field"><label>{t('newPassword')}</label><input type="password" value={newP} onChange={(e) => setNewP(e.target.value)} /></div>
+        <button className="btn" onClick={rotate}>{t('rotate')}</button>
       </div>
       <div className="card">
         <h3 className="form-section-title">{t('tokens')}</h3>
-        <p className="muted text-sm mb-2">Bearer token for automation. Combine read/write/admin, or full (*). Hash stored; plaintext shown once.</p>
+        <p className="muted text-sm mb-2">{t('tokensHint')}</p>
         <ul className="muted text-xs mb-3 list-disc pl-5 space-y-0.5">
-          <li>read — GET APIs (list VPS, tasks, metrics, audit…)</li>
-          <li>write — create/update mutations (tasks, VPS, scripts, backups…)</li>
-          <li>admin — vault, tokens, sessions, password, locks</li>
-          <li>* — full access (all of the above)</li>
+          <li>{t('tokenScopeRead')}</li>
+          <li>{t('tokenScopeWrite')}</li>
+          <li>{t('tokenScopeAdmin')}</li>
+          <li>{t('tokenScopeFull')}</li>
         </ul>
-        <div className="field"><label>Name</label><input value={tokenName} onChange={(e) => setTokenName(e.target.value)} /></div>
+        <div className="field"><label>{t('name')}</label><input value={tokenName} onChange={(e) => setTokenName(e.target.value)} /></div>
         <div className="field">
-          <label>Scopes</label>
+          <label>{t('scopes')}</label>
           <label className="flex items-center gap-2 text-sm mb-1">
             <input type="checkbox" checked={tokenFull} onChange={(e) => {
               setTokenFull(e.target.checked)
@@ -444,16 +444,16 @@ export function SettingsPage() {
             </label>
           ))}
         </div>
-        <div className="field"><label>Expires in hours (optional)</label><input value={tokenHours} onChange={(e) => setTokenHours(e.target.value)} placeholder="blank = never" /></div>
-        <button className="btn" onClick={createTok}>Create</button>
+        <div className="field"><label>{t('expiresInHours')}</label><input value={tokenHours} onChange={(e) => setTokenHours(e.target.value)} placeholder={t('blankNever')} /></div>
+        <button className="btn" onClick={createTok}>{t('create')}</button>
         {token && (
           <p className="mt-2 text-sm flex flex-wrap gap-2 items-center">
-            Token (copy now): <code className="break-all">{token}</code>
-            <button type="button" className="btn secondary" onClick={() => navigator.clipboard?.writeText(token).then(() => setMsg('Token copied')).catch(() => {})}>Copy</button>
+            {t('tokenCopyNow')}: <code className="break-all">{token}</code>
+            <button type="button" className="btn secondary" onClick={() => navigator.clipboard?.writeText(token).then(() => setMsg(t('copied'))).catch(() => {})}>{t('copy')}</button>
           </p>
         )}
         <table className="table mt-3">
-          <thead><tr><th>Name</th><th>Scopes</th><th>Created</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>{t('name')}</th><th>{t('scopes')}</th><th>{t('createdAt')}</th><th>{t('expires')}</th><th>{t('status')}</th><th></th></tr></thead>
           <tbody>
             {(tokens.data ?? []).map((tok) => (
               <tr key={tok.id}>
@@ -463,12 +463,12 @@ export function SettingsPage() {
                 </td>
                 <td className="text-xs">{tok.created_at}</td>
                 <td className="text-xs">{tok.expires_at ?? '—'}</td>
-                <td>{tok.revoked_at ? <span className="badge err">revoked</span> : <span className="badge ok">active</span>}</td>
+                <td>{tok.revoked_at ? <span className="badge err">{t('revoked')}</span> : <span className="badge ok">{t('active')}</span>}</td>
                 <td>{!tok.revoked_at && (
                   <button className="btn secondary" onClick={async () => {
                     await api(`/api/tokens/${tok.id}`, { method: 'DELETE' })
                     tokens.refetch()
-                  }}>Revoke</button>
+                  }}>{t('revoke')}</button>
                 )}</td>
               </tr>
             ))}

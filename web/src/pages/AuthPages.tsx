@@ -29,17 +29,17 @@ export function SetupPage() {
     <div className="auth-screen">
       <div className="card auth-card">
         <h1>{t('brand')}</h1>
-        <p className="muted mb-4">Create the admin account. TOTP is mandatory.</p>
+        <p className="muted mb-4">{t('setupHint')}</p>
         {!totpUrl ? (
           <form onSubmit={submit}>
             <div className="field"><label>{t('username')}</label><input value={username} onChange={(e) => setUsername(e.target.value)} /></div>
             <div className="field"><label>{t('password')}</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} /></div>
             {err && <p className="error">{err}</p>}
-            <button className="btn" type="submit">Create admin</button>
+            <button className="btn" type="submit">{t('createAdmin')}</button>
           </form>
         ) : (
           <div>
-            <p className="mb-2">Scan this TOTP URL in your authenticator, then login:</p>
+            <p className="mb-2">{t('scanTotpHint')}</p>
             <code className="text-xs break-all block mb-4">{totpUrl}</code>
             <button className="btn" onClick={() => nav('/login')}>{t('login')}</button>
           </div>
@@ -82,7 +82,7 @@ export function LoginPage() {
         <form onSubmit={submit}>
           <div className="field"><label>{t('username')}</label><input value={username} onChange={(e) => setUsername(e.target.value)} /></div>
           <div className="field"><label>{t('password')}</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-          <div className="field"><label>{t('totp')}</label><input value={totp} onChange={(e) => setTotp(e.target.value)} placeholder="6-digit code" /></div>
+          <div className="field"><label>{t('totp')}</label><input value={totp} onChange={(e) => setTotp(e.target.value)} placeholder={t('totpPlaceholder')} /></div>
           {totpUrl && <code className="text-xs break-all block mb-3">{totpUrl}</code>}
           {err && (
             <p className="error mb-2">
@@ -169,7 +169,7 @@ export function VaultPage() {
   const recover = async (e: FormEvent) => {
     e.preventDefault()
     setErr('')
-    if (newPw !== confirmPw) { setErr('password confirmation mismatch'); return }
+    if (newPw !== confirmPw) { setErr(t('pwConfirmMismatch')); return }
     try {
       const res = await api<{ recovery_key: string }>('/api/vault/recover', {
         method: 'POST',
@@ -190,15 +190,15 @@ export function VaultPage() {
         <h2 className="text-xl mb-2">{t('vaultTitle')}</h2>
         <div className="vault-state">
           <span className={`badge ${vaultBadge}`}>{vaultState}</span>
-          {status.data?.recovery_ready ? <span className="badge ok">recovery ready</span> : status.data?.initialized ? <span className="badge warn">recovery pending</span> : null}
+          {status.data?.recovery_ready ? <span className="badge ok">{t('recoveryReady')}</span> : status.data?.initialized ? <span className="badge warn">{t('recoveryPending')}</span> : null}
         </div>
         <p className="muted text-sm mb-4">
-          Credentials stay encrypted at rest. Panel restarts locked.
-          {status.data?.state === 'expired' && ' Auto-lock TTL expired — unlock again.'}
+          {t('vaultDesc')}
+          {status.data?.state === 'expired' && ` ${t('vaultExpiredHint')}`}
         </p>
         {!status.data?.initialized ? (
           <form onSubmit={init}>
-            <div className="field"><label>New master password (min 12)</label>
+            <div className="field"><label>{t('newMasterPwMin12')}</label>
               <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={12} /></div>
             {err && <p className="error mb-2">{err}</p>}
             {recovery && (
@@ -211,7 +211,7 @@ export function VaultPage() {
         ) : mode === 'unlock' ? (
           <>
             <form onSubmit={unlock}>
-              <div className="field"><label>Master password</label>
+              <div className="field"><label>{t('masterPassword')}</label>
                 <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} /></div>
               {err && <p className="error mb-2">{err}</p>}
               {recovery && (
@@ -228,14 +228,14 @@ export function VaultPage() {
         ) : (
           <form onSubmit={recover}>
             <p className="muted text-sm mb-3">
-              Use the offline recovery key to set a new master password.
-              {!status.data?.recovery_ready && ' (Rotate once while unlocked if recovery was never wrapped.)'}
+              {t('recoverHint')}
+              {!status.data?.recovery_ready && ` ${t('recoverRotateNote')}`}
             </p>
-            <div className="field"><label>Recovery key</label>
+            <div className="field"><label>{t('recoveryKey')}</label>
               <input value={recKey} onChange={(e) => setRecKey(e.target.value)} autoComplete="off" /></div>
-            <div className="field"><label>New master password (min 12)</label>
+            <div className="field"><label>{t('newMasterPwMin12')}</label>
               <input type="password" value={newPw} onChange={(e) => setNewPw(e.target.value)} minLength={12} /></div>
-            <div className="field"><label>Confirm new password</label>
+            <div className="field"><label>{t('confirmNewPw')}</label>
               <input type="password" value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} minLength={12} /></div>
             {err && <p className="error mb-2">{err}</p>}
             {recovery && (

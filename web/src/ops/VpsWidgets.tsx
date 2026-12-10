@@ -38,7 +38,7 @@ export function MaintenanceWindowsEditor({ value, onChange }: { value: string; o
   }
   return (
     <div className="space-y-2">
-      <p className="muted text-xs">Empty = high-risk work always allowed. Otherwise only listed windows.</p>
+      <p className="muted text-xs">{t('maintEditorHint')}</p>
       {wins.map((w, i) => (
         <div key={i} className="border border-[var(--border)] rounded p-2 text-sm">
           <div className="flex flex-wrap gap-2 mb-2">
@@ -57,12 +57,12 @@ export function MaintenanceWindowsEditor({ value, onChange }: { value: string; o
             <input type="time" value={w.end} onChange={(e) => {
               const next = [...wins]; next[i] = { ...w, end: e.target.value }; emit(next)
             }} />
-            <button type="button" className="btn secondary" onClick={() => emit(wins.filter((_, j) => j !== i))}>Remove</button>
+            <button type="button" className="btn secondary" onClick={() => emit(wins.filter((_, j) => j !== i))}>{t('remove')}</button>
           </div>
         </div>
       ))}
       <button type="button" className="btn secondary" onClick={() => emit([...wins, { weekdays: [0], start: '03:00', end: '05:00' }])}>
-        Add window
+        {t('addWindow')}
       </button>
     </div>
   )
@@ -83,12 +83,12 @@ export function ChangeSnapshots({ id }: { id: string }) {
   return (
     <div className="card mt-4">
       <h3 className="mb-2">{t('upgradeSnapshots')}</h3>
-      <p className="muted text-sm mb-2">Before/after scan diffs from upgrade and sysupgrade tasks. Click a task row to compare that pair.</p>
+      <p className="muted text-sm mb-2">{t('snapshotsHint')}</p>
       {err && <p className="error text-sm">{err}</p>}
-      {!snaps.length && !err && <p className="muted text-sm">No snapshots yet — run an upgrade/sysupgrade task.</p>}
+      {!snaps.length && !err && <p className="muted text-sm">{t('noSnapshots')}</p>}
       {!!snaps.length && (
         <table className="table mb-3">
-          <thead><tr><th>Phase</th><th>When</th><th>Task</th></tr></thead>
+          <thead><tr><th>{t('phase')}</th><th>{t('when')}</th><th>{t('task')}</th></tr></thead>
           <tbody>
             {snaps.map((s) => (
               <tr
@@ -105,10 +105,10 @@ export function ChangeSnapshots({ id }: { id: string }) {
           </tbody>
         </table>
       )}
-      {selectedTask && <p className="muted text-xs mb-2">Diff for task {selectedTask.slice(0, 8)}… <button className="btn secondary" onClick={() => setSelectedTask('')}>Latest</button></p>}
+      {selectedTask && <p className="muted text-xs mb-2">{t('task')} {selectedTask.slice(0, 8)}… <button className="btn secondary" onClick={() => setSelectedTask('')}>{t('latest')}</button></p>}
       {!!changes.length && (
         <table className="table">
-          <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+          <thead><tr><th>{t('field')}</th><th>{t('before')}</th><th>{t('after')}</th></tr></thead>
           <tbody>
             {changes.map((c) => (
               <tr key={c.field} className="warn"><td>{c.field}</td><td className="text-xs break-all">{c.before}</td><td className="text-xs break-all">{c.after}</td></tr>
@@ -116,7 +116,7 @@ export function ChangeSnapshots({ id }: { id: string }) {
           </tbody>
         </table>
       )}
-      {!!snaps.length && !changes.length && <p className="muted text-sm">Selected before/after pair has no field deltas.</p>}
+      {!!snaps.length && !changes.length && <p className="muted text-sm">{t('noUpgradeDiff')}</p>}
     </div>
   )
 }
@@ -135,7 +135,7 @@ function Sparkline({ values, maxHint }: { values: number[]; maxHint?: number }) 
   }).join(' ')
   return (
     <svg width={w} height={h} className="block" aria-hidden>
-      <polyline fill="none" stroke="var(--accent, #3b82f6)" strokeWidth="1.5" points={pts} />
+      <polyline fill="none" stroke="var(--accent, #0f766e)" strokeWidth="1.5" points={pts} />
     </svg>
   )
 }
@@ -179,10 +179,10 @@ export function MetricsHistory({ id, refresh = 0 }: { id: string; refresh?: numb
           <option value={50}>50</option>
           <option value={100}>100</option>
         </select>
-        <button className="btn secondary" onClick={load}>Refresh</button>
+        <button className="btn secondary" onClick={load}>{t('refresh')}</button>
       </div>
       {err && <p className="error text-sm">{err}</p>}
-      {!points.length && !err && <p className="muted text-sm">No scan samples yet — run a scan on this VPS.</p>}
+      {!points.length && !err && <p className="muted text-sm">{t('noScanSamples')}</p>}
       {!!points.length && (
         <>
           <div className="grid md:grid-cols-3 gap-3 mb-3 text-sm">
@@ -253,10 +253,10 @@ export function ScanDiff({ id, refresh = 0 }: { id: string; refresh?: number }) 
         </p>
       )}
       {note && <p className="muted text-sm">{note === 'need two scans' ? t('needTwoScans') : note}</p>}
-      {!changes.length && !note && <p className="muted text-sm">No field changes between last two scans.</p>}
+      {!changes.length && !note && <p className="muted text-sm">{t('noFieldDiff')}</p>}
       {!!changes.length && (
         <table className="table">
-          <thead><tr><th>Field</th><th>Before</th><th>After</th></tr></thead>
+          <thead><tr><th>{t('field')}</th><th>{t('before')}</th><th>{t('after')}</th></tr></thead>
           <tbody>
             {changes.map((c) => (
               <tr key={c.field} className="warn">
@@ -366,18 +366,18 @@ export function DisablePasswordButton({ id }: { id: string }) {
   const [msg, setMsg] = useState('')
   const run = async (outside = false) => {
     if (!outside) {
-      if (!confirm('Disable SSH password login on this host?')) return
-      if (!confirm('sshd_config will be backed up, then PasswordAuthentication will be set to no. Continue?')) return
+      if (!confirm(t('confirmDisableSshPw1'))) return
+      if (!confirm(t('confirmDisableSshPw2'))) return
     }
     try {
-      const t = await api<{ id: string }>(`/api/vps/${id}/sshd/disable-password`, {
+      const task = await api<{ id: string }>(`/api/vps/${id}/sshd/disable-password`, {
         method: 'POST',
         body: JSON.stringify({ confirm: true, confirm_disable_password: true, confirm_outside_window: outside }),
       })
-      setMsg(t.id)
+      setMsg(task.id)
     } catch (ex) {
       const e = ex as Error & { status?: number }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await run(true)
         return
       }
@@ -386,7 +386,7 @@ export function DisablePasswordButton({ id }: { id: string }) {
   }
   return (
     <span className="inline-flex items-center gap-2">
-      <button className="btn secondary" onClick={() => run(false)}>Disable SSH password</button>
+      <button className="btn secondary" onClick={() => run(false)}>{t('disableSshPassword')}</button>
       {msg.includes('-') ? <Link className="text-sm" to={`/tasks/${msg}`}>{msg.slice(0, 8)}</Link> : msg && <span className="error text-sm">{msg}</span>}
     </span>
   )
@@ -397,7 +397,7 @@ export function VPSPicker({ value, onChange }: { value: string; onChange: (v: st
   useEffect(() => { api<VPS[]>('/api/vps').then(setList).catch(() => setList([])) }, [])
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">none</option>
+      <option value="">{t('none')}</option>
       {list.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
     </select>
   )
