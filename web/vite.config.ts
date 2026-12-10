@@ -10,7 +10,7 @@ function keepDistGitkeep() {
     closeBundle() {
       const target = path.resolve(import.meta.dirname, 'dist', '.gitkeep')
       fs.mkdirSync(path.dirname(target), { recursive: true })
-      if (!fs.existsSync(target)) fs.writeFileSync(target, '')
+      if (!fs.existsSync(target)) fs.writeFileSync(target, '\n')
     },
   }
 }

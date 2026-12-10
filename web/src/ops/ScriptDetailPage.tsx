@@ -67,7 +67,7 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
           content, healthcheck_content: healthcheck, rollback_content: rollback,
         }),
       })
-      setEditMsg('Saved — status reset to draft for re-review')
+      setEditMsg(t('savedResetDraft'))
       await reload()
     } catch (ex) { setEditMsg((ex as Error).message) }
   }
@@ -77,9 +77,9 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
   const [runMsg, setRunMsg] = useState('')
   const run = async (outside = false) => {
     setRunMsg('')
-    if (!vpsId) { setRunMsg('select a VPS'); return }
+    if (!vpsId) { setRunMsg(t('selectAVps')); return }
     let params: Record<string, string> = {}
-    try { params = JSON.parse(paramsJSON || '{}') } catch { setRunMsg('params must be JSON object'); return }
+    try { params = JSON.parse(paramsJSON || '{}') } catch { setRunMsg(t('paramsMustBeJson')); return }
     try {
       const task = await api<{ id: string }>('/api/tasks', {
         method: 'POST',
@@ -92,13 +92,13 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
       setRunMsg(task.id)
     } catch (ex) {
       const e = ex as Error & { status?: number; data?: { error?: string; vps?: string } }
-      if (e.status === 409 && !outside && confirm('Outside maintenance window. Run anyway?')) {
+      if (e.status === 409 && !outside && confirm(t('outsideWindow'))) {
         await run(true)
         return
       }
       if (e.status === 403 && (e.data?.error === 'op_mode_blocks' || e.message.includes('op_mode'))) {
         setRunMsg(e.data?.vps
-          ? `Blocked: VPS "${e.data.vps}" op_mode rejects this change`
+          ? t('blockedByOpMode').replace('{name}', e.data.vps)
           : e.message)
         return
       }
@@ -119,19 +119,19 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
         batch={s?.allow_batch ? 'yes' : 'no'} · sensitive={s?.sensitive ? 'yes' : 'no'} · production={s?.allow_production ? 'yes' : 'no'}
       </p>
       <div className="flex flex-wrap gap-2 mb-3">
-        <button className="btn secondary" onClick={() => setFlags({ allow_batch: !s?.allow_batch })}>Toggle batch</button>
-        <button className="btn secondary" onClick={() => setFlags({ sensitive: !s?.sensitive })}>Toggle sensitive</button>
-        <button className="btn secondary" onClick={() => setFlags({ allow_production: !s?.allow_production })}>Toggle production</button>
+        <button className="btn secondary" onClick={() => setFlags({ allow_batch: !s?.allow_batch })}>{t('toggleBatch')}</button>
+        <button className="btn secondary" onClick={() => setFlags({ sensitive: !s?.sensitive })}>{t('toggleSensitive')}</button>
+        <button className="btn secondary" onClick={() => setFlags({ allow_production: !s?.allow_production })}>{t('toggleProduction')}</button>
       </div>
       {s?.params_schema && s.params_schema !== '[]' && (
-        <p className="muted text-sm mb-2">Params schema: <code>{s.params_schema}</code> (passed as env, not shell concat)</p>
+        <p className="muted text-sm mb-2">{t('paramsSchemaJSON')}: <code>{s.params_schema}</code></p>
       )}
-      {(data?.dangerous ?? []).length > 0 && <p className="error mb-2">Dangerous: {data?.dangerous.join(', ')}</p>}
+      {(data?.dangerous ?? []).length > 0 && <p className="error mb-2">{t('dangerousPatterns')}: {data?.dangerous.join(', ')}</p>}
       <div className="card mb-3">
         <div className="field"><label>{t('content')}</label><textarea rows={8} value={content} onChange={(e) => setContent(e.target.value)} /></div>
         <div className="field"><label>{t('healthcheck')}</label><textarea rows={3} value={healthcheck} onChange={(e) => setHealthcheck(e.target.value)} /></div>
         <div className="field"><label>{t('rollback')}</label><textarea rows={3} value={rollback} onChange={(e) => setRollback(e.target.value)} /></div>
-        <button className="btn secondary" onClick={saveBody}>Save body (resets to draft)</button>
+        <button className="btn secondary" onClick={saveBody}>{t('saveBodyDraft')}</button>
         {editMsg && <p className="muted text-sm mt-2">{editMsg}</p>}
       </div>
       <div className="flex gap-2 mb-4">
@@ -143,15 +143,15 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
         <div className="card flex flex-wrap gap-2 items-end">
           <div className="field !mb-0"><label>{t('runOnVPS')}</label><VPSPicker value={vpsId} onChange={setVpsId} /></div>
           <div className="field !mb-0 flex-1 min-w-48"><label>{t('paramsJSON')}</label><input value={paramsJSON} onChange={(e) => setParamsJSON(e.target.value)} placeholder='{"MSG":"hello"}' /></div>
-          <button className="btn" onClick={() => run(false)}>Run</button>
+          <button className="btn" onClick={() => run(false)}>{t('runAction')}</button>
           {runMsg.includes('-') ? <Link to={`/tasks/${runMsg}`}>{runMsg.slice(0, 8)}</Link> : runMsg && <span className="error text-sm">{runMsg}</span>}
         </div>
       )}
       <div className="card mt-4">
         <h3 className="mb-2">{t('versionHistory')}</h3>
-        <p className="muted text-sm mb-2">Snapshots on publish and before editing approved/published bodies. Restore loads into draft for re-review.</p>
+        <p className="muted text-sm mb-2">{t('versionHistoryHint')}</p>
         <table className="table">
-          <thead><tr><th>Ver</th><th>Note</th><th>SHA</th><th>When</th><th></th></tr></thead>
+          <thead><tr><th>{t('verShort')}</th><th>{t('note')}</th><th>SHA</th><th>{t('when')}</th><th></th></tr></thead>
           <tbody>
             {versions.map((v) => (
               <tr key={v.id}>
@@ -161,7 +161,7 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
                 <td className="text-xs muted">{new Date(v.created_at).toLocaleString()}</td>
                 <td>
                   <button className="btn secondary" onClick={async () => {
-                    if (!confirm(`Restore version ${v.version} into draft?`)) return
+                    if (!confirm(t('confirmRestoreVersion').replace('{ver}', v.version))) return
                     try {
                       await api(`/api/scripts/${id}/versions/${v.id}/restore`, {
                         method: 'POST', body: JSON.stringify({ confirm: true }),
@@ -169,7 +169,7 @@ export function ScriptDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode
                       setEditMsg(`Restored ${v.version} → draft`)
                       await reload()
                     } catch (ex) { setEditMsg((ex as Error).message) }
-                  }}>Restore</button>
+                  }}>{t('restore')}</button>
                 </td>
               </tr>
             ))}

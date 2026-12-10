@@ -86,14 +86,14 @@ export function TemplatesPage({ shell }: { shell: (n: ReactNode) => ReactNode })
     <div>
       <h2 className="text-xl mb-3">{t('templates')}</h2>
       <div className="card mb-4">
-        <h3 className="form-section-title">{editID != null ? 'Edit template' : t('newTemplate')}</h3>
+        <h3 className="form-section-title">{editID != null ? t('editTemplate') : t('newTemplate')}</h3>
         <div className="grid md:grid-cols-2 gap-3">
-          <div className="field"><label>Name</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
-          <div className="field"><label>Service type</label><input value={serviceType} onChange={(e) => setServiceType(e.target.value)} placeholder="nginx" /></div>
-          <div className="field"><label>Dependencies</label><input value={deps} onChange={(e) => setDeps(e.target.value)} placeholder="docker, certificates" /></div>
-          <div className="field"><label>Config paths</label><input value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="/etc/nginx,/etc/nginx/sites-enabled" /></div>
-          <div className="field"><label>Healthcheck hint</label><input value={healthcheck} onChange={(e) => setHealthcheck(e.target.value)} placeholder="systemctl is-active nginx" /></div>
-          <div className="field"><label>Risk</label>
+          <div className="field"><label>{t('name')}</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
+          <div className="field"><label>{t('serviceType')}</label><input value={serviceType} onChange={(e) => setServiceType(e.target.value)} placeholder="nginx" /></div>
+          <div className="field"><label>{t('dependencies')}</label><input value={deps} onChange={(e) => setDeps(e.target.value)} placeholder="docker, certificates" /></div>
+          <div className="field"><label>{t('configPaths')}</label><input value={paths} onChange={(e) => setPaths(e.target.value)} placeholder="/etc/nginx,/etc/nginx/sites-enabled" /></div>
+          <div className="field"><label>{t('healthcheckHint')}</label><input value={healthcheck} onChange={(e) => setHealthcheck(e.target.value)} placeholder="systemctl is-active nginx" /></div>
+          <div className="field"><label>{t('risk')}</label>
             <select value={risk} onChange={(e) => setRisk(e.target.value)}>
               <option value="low">low</option>
               <option value="medium">medium</option>
@@ -104,12 +104,12 @@ export function TemplatesPage({ shell }: { shell: (n: ReactNode) => ReactNode })
         </div>
         {impact && (
           <p className="muted text-xs mt-2">
-            Registry impact — depends on: {impact.depends_on.join(', ') || 'none'}
-            {' · '}may affect: {impact.depended_on_by.join(', ') || 'none'}
+            {t('impact')} — {t('dependsOn')}: {impact.depends_on.join(', ') || t('none')}
+            {' · '}{t('mayAffect')}: {impact.depended_on_by.join(', ') || t('none')}
           </p>
         )}
         <div className="settings-actions">
-          <button className="btn" onClick={save}>{editID != null ? 'Update' : 'Add'}</button>
+          <button className="btn" onClick={save}>{editID != null ? t('update') : t('add')}</button>
           {editID != null && <button className="btn secondary" onClick={resetForm}>{t('cancel')}</button>}
         </div>
         {err && <p className="error text-sm mt-2">{err}</p>}
@@ -120,7 +120,7 @@ export function TemplatesPage({ shell }: { shell: (n: ReactNode) => ReactNode })
             <h3 className="form-section-title flex-1 !mb-0">{t('usage')}: {usageOf.name}</h3>
             <button className="btn secondary" onClick={() => setUsageOf(null)}>{t('cancel')}</button>
           </div>
-          {!usageOf.vps.length && <p className="muted text-sm">Not assigned to any VPS.</p>}
+          {!usageOf.vps.length && <p className="muted text-sm">{t('notAssignedVps')}</p>}
           <ul className="text-sm space-y-1">
             {usageOf.vps.map((v) => (
               <li key={v.id}><Link to={`/vps/${v.id}#expectations`}>{v.name}</Link></li>
@@ -131,7 +131,7 @@ export function TemplatesPage({ shell }: { shell: (n: ReactNode) => ReactNode })
       <p className="stat-section-label">{t('catalog')}</p>
       <div className="card">
         <table className="table">
-          <thead><tr><th>Name</th><th>Service</th><th>Risk</th><th>{t('usage')}</th><th>Impact</th><th>Config paths</th><th>Healthcheck</th><th></th></tr></thead>
+          <thead><tr><th>{t('name')}</th><th>{t('serviceType')}</th><th>{t('risk')}</th><th>{t('usage')}</th><th>{t('impact')}</th><th>{t('configPaths')}</th><th>{t('healthcheck')}</th><th></th></tr></thead>
           <tbody>
             {rows.map((tpl) => (
               <tr key={tpl.id}>
@@ -147,10 +147,10 @@ export function TemplatesPage({ shell }: { shell: (n: ReactNode) => ReactNode })
                 <td className="muted text-xs">{parseList('', tpl.config_paths || '[]') || '—'}</td>
                 <td className="muted text-xs">{tpl.healthcheck || '—'}</td>
                 <td className="flex flex-wrap gap-1">
-                  <button className="btn secondary" onClick={() => startEdit(tpl)}>Edit</button>
+                  <button className="btn secondary" onClick={() => startEdit(tpl)}>{t('edit')}</button>
                   <button className="btn secondary" onClick={async () => {
-                    if ((tpl.usage_count ?? 0) > 0 && !confirm(`Delete ${tpl.name}? Assigned to ${tpl.usage_count} VPS — expectations will be removed.`)) return
-                    if (!(tpl.usage_count ?? 0) && !confirm(`Delete ${tpl.name}?`)) return
+                    if ((tpl.usage_count ?? 0) > 0 && !confirm(t('confirmDeleteTemplateUsed').replace('{name}', tpl.name).replace('{n}', String(tpl.usage_count)))) return
+                    if (!(tpl.usage_count ?? 0) && !confirm(t('confirmDeleteTemplate').replace('{name}', tpl.name))) return
                     await api(`/api/templates/${tpl.id}`, { method: 'DELETE' }); load()
                   }}>{t('delete')}</button>
                 </td>

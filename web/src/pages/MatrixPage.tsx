@@ -70,7 +70,7 @@ export function MatrixPage() {
     try {
       const scripts = await api<{ id: number; name: string; status: string }[]>('/api/scripts')
       const sc = (scripts ?? []).find((s) => s.name === fleetScript && (s.status === 'published' || s.status === 'approved'))
-      if (!sc) { setScanMsg(`script "${fleetScript}" not published`); return }
+      if (!sc) { setScanMsg(t('scriptNotPublished').replace('{name}', fleetScript)); return }
       const tsk = await api<{ id: string }>('/api/tasks', {
         method: 'POST',
         body: JSON.stringify({
@@ -152,7 +152,7 @@ export function MatrixPage() {
             ))}
           </tbody>
         </table>
-        {!services.length && <p className="muted">No inventory yet — run a scan on a VPS.</p>}
+        {!services.length && <p className="muted">{t('emptyMatrix')}</p>}
       </div>
     </Shell>
   )

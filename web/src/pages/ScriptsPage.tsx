@@ -56,7 +56,7 @@ export function ScriptsPage() {
   const importDraft = async (fileContent?: string, fileName?: string) => {
     const bodyContent = fileContent ?? content
     const bodyName = name || fileName?.replace(/\.[^.]+$/, '') || 'imported'
-    if (!bodyContent.trim()) { setImportMsg('content required'); return }
+    if (!bodyContent.trim()) { setImportMsg(t('contentRequired')); return }
     try {
       const r = await api<{ script: { id: number }; sha256: string; dangerous: string[]; note: string }>('/api/scripts/import', {
         method: 'POST',
@@ -101,31 +101,31 @@ export function ScriptsPage() {
       </div>
       <div className="card mb-4">
         <h3 className="form-section-title">{t('newScript')}</h3>
-        <div className="field"><label>Name</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
+        <div className="field"><label>{t('name')}</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field">
-          <label>Category</label>
+          <label>{t('category')}</label>
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             {categories.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
         </div>
-        <div className="field"><label>Content</label><textarea rows={6} value={content} onChange={(e) => setContent(e.target.value)} /></div>
-        <div className="field"><label>Healthcheck (optional)</label><textarea rows={2} value={healthcheck} onChange={(e) => setHealthcheck(e.target.value)} placeholder="#!/bin/sh&#10;exit 0" /></div>
-        <div className="field"><label>Rollback (optional)</label><textarea rows={2} value={rollback} onChange={(e) => setRollback(e.target.value)} /></div>
-        <div className="field"><label>Params schema JSON</label><input value={paramsSchema} onChange={(e) => setParamsSchema(e.target.value)} placeholder='[{"name":"MSG","required":true}]' /></div>
+        <div className="field"><label>{t('content')}</label><textarea rows={6} value={content} onChange={(e) => setContent(e.target.value)} /></div>
+        <div className="field"><label>{t('healthcheckOptional')}</label><textarea rows={2} value={healthcheck} onChange={(e) => setHealthcheck(e.target.value)} placeholder="#!/bin/sh&#10;exit 0" /></div>
+        <div className="field"><label>{t('rollbackOptional')}</label><textarea rows={2} value={rollback} onChange={(e) => setRollback(e.target.value)} /></div>
+        <div className="field"><label>{t('paramsSchemaJSON')}</label><input value={paramsSchema} onChange={(e) => setParamsSchema(e.target.value)} placeholder='[{"name":"MSG","required":true}]' /></div>
         <label className="check-row">
-          <input type="checkbox" checked={allowBatch} onChange={(e) => setAllowBatch(e.target.checked)} /> Allow batch (multi-host)
+          <input type="checkbox" checked={allowBatch} onChange={(e) => setAllowBatch(e.target.checked)} /> {t('allowBatchOpt')}
         </label>
         <label className="check-row">
-          <input type="checkbox" checked={sensitive} onChange={(e) => setSensitive(e.target.checked)} /> Sensitive (redact task logs)
+          <input type="checkbox" checked={sensitive} onChange={(e) => setSensitive(e.target.checked)} /> {t('sensitiveOpt')}
         </label>
         <label className="check-row">
-          <input type="checkbox" checked={allowProduction} onChange={(e) => setAllowProduction(e.target.checked)} /> Allow on production hosts
+          <input type="checkbox" checked={allowProduction} onChange={(e) => setAllowProduction(e.target.checked)} /> {t('allowProdOpt')}
         </label>
         <div className="settings-actions">
-          <button className="btn" onClick={create}>Create draft</button>
-          <button className="btn secondary" onClick={() => importDraft()}>Import as draft</button>
+          <button className="btn" onClick={create}>{t('createDraft')}</button>
+          <button className="btn secondary" onClick={() => importDraft()}>{t('importAsDraft')}</button>
           <label className="btn secondary">
-            Import file
+            {t('importFile')}
             <input className="hidden" type="file" accept=".sh,.bash,.txt,text/*" onChange={async (e) => {
               const file = e.target.files?.[0]
               e.target.value = ''
@@ -142,7 +142,7 @@ export function ScriptsPage() {
       <p className="stat-section-label">{t('scriptCatalog')}</p>
       <div className="card">
         <table className="table">
-          <thead><tr><th>Name</th><th>Category</th><th>Ver</th><th>Status</th><th>Reviewer</th><th>Risk</th><th>SHA256</th><th></th></tr></thead>
+          <thead><tr><th>{t('name')}</th><th>{t('category')}</th><th>{t('verShort')}</th><th>{t('status')}</th><th>{t('reviewer')}</th><th>{t('risk')}</th><th>SHA256</th><th></th></tr></thead>
           <tbody>
             {(list.data ?? []).map((s) => (
               <tr key={s.id}>

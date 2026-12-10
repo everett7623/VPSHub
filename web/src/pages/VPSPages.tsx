@@ -141,7 +141,7 @@ export function VPSList() {
           const sp = new URLSearchParams(window.location.search)
           if (v) sp.set('filter', v); else sp.delete('filter')
           const qstr = sp.toString()
-          window.history.replaceState(null, '', qstr ? `/vps?${qstr}` : '/vps')
+          window.history.replaceState(null, '', apiUrl(qstr ? `/vps?${qstr}` : '/vps'))
         }}>
           <option value="">{t('filterAll')}</option>
           <option value="expiring">{t('expiringSoon')}</option>
@@ -156,7 +156,7 @@ export function VPSList() {
           const sp = new URLSearchParams(window.location.search)
           if (v) sp.set('provider_id', v); else sp.delete('provider_id')
           const qstr = sp.toString()
-          window.history.replaceState(null, '', qstr ? `/vps?${qstr}` : '/vps')
+          window.history.replaceState(null, '', apiUrl(qstr ? `/vps?${qstr}` : '/vps'))
         }}>
           <option value="">{t('providers')}</option>
           {(providers.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -202,7 +202,7 @@ export function VPSList() {
             <h3 className="text-sm flex-1">{t('trash')}</h3>
             {(trash.data ?? []).length > 0 && (
               <button className="btn secondary" onClick={async () => {
-                if (!confirm(`Permanently purge all ${(trash.data ?? []).length} soft-deleted VPS? This cannot be undone.`)) return
+                if (!confirm(t('confirmEmptyTrash').replace('{n}', String((trash.data ?? []).length)))) return
                 await api('/api/vps/purge-batch', {
                   method: 'POST',
                   body: JSON.stringify({ confirm: true, all: true }),
@@ -212,7 +212,7 @@ export function VPSList() {
               }}>{t('emptyTrash')}</button>
             )}
           </div>
-          {(trash.data ?? []).length === 0 && <p className="muted text-sm">Empty</p>}
+          {(trash.data ?? []).length === 0 && <p className="muted text-sm">{t('emptyList')}</p>}
           <table className="table">
             <tbody>
               {(trash.data ?? []).map((v) => (
@@ -227,7 +227,7 @@ export function VPSList() {
                       list.refetch()
                     }}>{t('restoreVPS')}</button>
                     <button className="btn secondary" onClick={async () => {
-                      if (!confirm(`Permanently delete ${v.name}? This cannot be undone.`)) return
+                      if (!confirm(t('confirmPurgeVPS').replace('{name}', v.name))) return
                       await api(`/api/vps/${v.id}/purge`, { method: 'POST', body: JSON.stringify({ confirm: true }) })
                       trash.refetch()
                     }}>{t('purge')}</button>
@@ -240,41 +240,41 @@ export function VPSList() {
       )}
       {picked.length > 0 && (
         <div className="card mb-4 flex flex-wrap gap-2 items-end">
-          <span className="text-sm">{picked.length} selected</span>
+          <span className="text-sm">{t('selectedN').replace('{n}', String(picked.length))}</span>
           <select value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="readonly_monitor">readonly_monitor</option>
             <option value="normal_tasks">normal_tasks</option>
             <option value="high_risk_allowed">high_risk_allowed</option>
             <option value="no_changes">no_changes</option>
           </select>
-          <button className="btn secondary" onClick={() => apply({ op_mode: mode })}>Set mode</button>
-          <button className="btn secondary" onClick={() => apply({ environment: 'production' })}>Mark production</button>
-          <button className="btn secondary" onClick={() => apply({ environment: 'testing' })}>Mark testing</button>
+          <button className="btn secondary" onClick={() => apply({ op_mode: mode })}>{t('setMode')}</button>
+          <button className="btn secondary" onClick={() => apply({ environment: 'production' })}>{t('markProd')}</button>
+          <button className="btn secondary" onClick={() => apply({ environment: 'testing' })}>{t('markTest')}</button>
           <button className="btn secondary" onClick={() => {
-            const raw = prompt('Set tags (comma-separated)', '')
+            const raw = prompt(t('tagsComma'), '')
             if (raw == null) return
             const tags = JSON.stringify(raw.split(',').map((s) => s.trim()).filter(Boolean))
             apply({ tags })
-          }}>Set tags</button>
+          }}>{t('setTags')}</button>
           <button className="btn secondary" onClick={() => {
-            const g = prompt('Set group name', '')
+            const g = prompt(t('group'), '')
             if (g == null) return
             apply({ group_name: g })
-          }}>Set group</button>
+          }}>{t('setGroup')}</button>
           <button className="btn secondary" onClick={() => {
-            const g = prompt('Set region', '')
+            const g = prompt(t('region'), '')
             if (g == null) return
             apply({ region: g })
-          }}>Set region</button>
+          }}>{t('setRegion')}</button>
           <select className="field !mb-0" style={{ width: 140 }} value={batchProvider} onChange={(e) => setBatchProvider(e.target.value)}>
-            <option value="">Provider…</option>
+            <option value="">{t('providers')}…</option>
             {(providers.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <button className="btn secondary" disabled={!batchProvider} onClick={() => {
             const p = (providers.data ?? []).find((x) => String(x.id) === batchProvider)
             if (!p) return
             apply({ provider_id: p.id, provider: p.name })
-          }}>Assign provider</button>
+          }}>{t('assignProvider')}</button>
           <button className="btn secondary" onClick={async () => {
             setMsg(''); setTestResults(null)
             try {
@@ -284,7 +284,7 @@ export function VPSList() {
               const msg = formatApiError(ex)
               setMsg(msg === 'vault_locked' ? t('vaultLockedHint') : msg)
             }
-          }}>Scan</button>
+          }}>{t('scan')}</button>
           <select className="field !mb-0" style={{ width: 180 }} value={fleetScript} onChange={(e) => setFleetScript(e.target.value)}>
             <option value="security-baseline">security-baseline</option>
             <option value="docker-prune-dry">docker-prune-dry</option>
@@ -299,7 +299,7 @@ export function VPSList() {
             try {
               const scripts = await api<{ id: number; name: string; status: string }[]>('/api/scripts')
               const sc = (scripts ?? []).find((s) => s.name === fleetScript && (s.status === 'published' || s.status === 'approved'))
-              if (!sc) { setMsg(`script "${fleetScript}" not published`); return }
+              if (!sc) { setMsg(t('scriptNotPublished').replace('{name}', fleetScript)); return }
               const tsk = await api<{ id: string }>('/api/tasks', {
                 method: 'POST',
                 body: JSON.stringify({
@@ -329,7 +329,7 @@ export function VPSList() {
               const msg = formatApiError(ex)
               setMsg(msg === 'vault_locked' ? t('vaultLockedHint') : msg)
             }
-          }}>Test SSH</button>
+          }}>{t('testSSH')}</button>
         </div>
       )}
       {msg && <p className="muted mb-3">{msg}</p>}
@@ -340,7 +340,7 @@ export function VPSList() {
               <Link to={`/vps/${r.id}`}>{r.name}</Link>
               {': '}
               {r.ok ? 'ok' : (r.error || 'fail')}
-              {r.host_key_pending ? <> · <Link to={`/vps/${r.id}`}>confirm host key</Link></> : null}
+              {r.host_key_pending ? <> · <Link to={`/vps/${r.id}`}>{t('confirmHostKeyLink')}</Link></> : null}
             </li>
           ))}
         </ul>
@@ -494,28 +494,28 @@ function VPSForm({ initial }: { initial?: Partial<VPS> }) {
 
   return (
     <form className="card max-w-xl" onSubmit={submit}>
-      <div className="field"><label>Name</label><input value={form.name} onChange={(e) => set('name', e.target.value)} required /></div>
-      <div className="field"><label>Host</label><input value={form.host} onChange={(e) => set('host', e.target.value)} required /></div>
+      <div className="field"><label>{t('name')}</label><input value={form.name} onChange={(e) => set('name', e.target.value)} required /></div>
+      <div className="field"><label>{t('host')}</label><input value={form.host} onChange={(e) => set('host', e.target.value)} required /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Port</label><input type="number" value={form.ssh_port} onChange={(e) => set('ssh_port', Number(e.target.value))} /></div>
+        <div className="field"><label>{t('port')}</label><input type="number" value={form.ssh_port} onChange={(e) => set('ssh_port', Number(e.target.value))} /></div>
         <div className="field">
-          <label>User {form.ssh_user === 'root' && <span className="warn text-xs">high-risk</span>}</label>
+          <label>{t('sshUser')} {form.ssh_user === 'root' && <span className="warn text-xs">high-risk</span>}</label>
           <input value={form.ssh_user} onChange={(e) => set('ssh_user', e.target.value)} />
-          {form.ssh_user === 'root' && <p className="muted text-xs mt-1">Prefer a dedicated admin + limited sudo; root is high-risk.</p>}
+          {form.ssh_user === 'root' && <p className="muted text-xs mt-1">{t('rootRiskHint')}</p>}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Auth method</label>
+        <div className="field"><label>{t('authMethod')}</label>
           <select value={form.auth_method} onChange={(e) => set('auth_method', e.target.value)}>
             <option value="password">password</option>
             <option value="key">key</option>
             <option value="key_password">key+password</option>
           </select>
         </div>
-        <div className="field"><label>Group</label><input value={form.group_name} onChange={(e) => set('group_name', e.target.value)} /></div>
+        <div className="field"><label>{t('group')}</label><input value={form.group_name} onChange={(e) => set('group_name', e.target.value)} /></div>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Provider</label>
+        <div className="field"><label>{t('providers')}</label>
           <select value={form.provider_id} onChange={(e) => {
             const id = e.target.value
             set('provider_id', id)
@@ -526,17 +526,17 @@ function VPSForm({ initial }: { initial?: Partial<VPS> }) {
             {(providers.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </div>
-        <div className="field"><label>Region</label><input value={form.region} onChange={(e) => set('region', e.target.value)} /></div>
+        <div className="field"><label>{t('region')}</label><input value={form.region} onChange={(e) => set('region', e.target.value)} /></div>
       </div>
-      <div className="field"><label>Tags (comma-separated)</label><input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="prod, edge" /></div>
+      <div className="field"><label>{t('tagsComma')}</label><input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="prod, edge" /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Environment</label>
+        <div className="field"><label>{t('env')}</label>
           <select value={form.environment} onChange={(e) => set('environment', e.target.value)}>
             <option value="production">production</option>
             <option value="testing">testing</option>
           </select>
         </div>
-        <div className="field"><label>Op mode</label>
+        <div className="field"><label>{t('mode')}</label>
           <select value={form.op_mode} onChange={(e) => set('op_mode', e.target.value)}>
             <option value="readonly_monitor">readonly_monitor — scan/probe only</option>
             <option value="normal_tasks">normal_tasks — medium risk OK</option>
@@ -545,62 +545,62 @@ function VPSForm({ initial }: { initial?: Partial<VPS> }) {
           </select>
         </div>
       </div>
-      <p className="muted text-xs mb-3 -mt-1">Op mode gates SSH mutations independently of environment.</p>
-      <div className="field"><label>Expires</label><input type="date" value={form.expires_at} onChange={(e) => set('expires_at', e.target.value)} /></div>
+      <p className="muted text-xs mb-3 -mt-1">{t('opModeHint')}</p>
+      <div className="field"><label>{t('expiry')}</label><input type="date" value={form.expires_at} onChange={(e) => set('expires_at', e.target.value)} /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Renewal</label>
+        <div className="field"><label>{t('renewal')}</label>
           <select value={form.renewal_cycle} onChange={(e) => set('renewal_cycle', e.target.value)}>
             <option value="monthly">monthly</option>
             <option value="quarterly">quarterly</option>
             <option value="yearly">yearly</option>
           </select>
         </div>
-        <div className="field"><label>Currency</label><input value={form.currency} onChange={(e) => set('currency', e.target.value)} /></div>
+        <div className="field"><label>{t('currency')}</label><input value={form.currency} onChange={(e) => set('currency', e.target.value)} /></div>
       </div>
       <p className="text-sm mb-1">{t('billing')}</p>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Monthly cost</label><input value={form.monthly_cost} onChange={(e) => set('monthly_cost', e.target.value)} /></div>
-        <div className="field"><label>Purchase price</label><input value={form.purchase_price} onChange={(e) => set('purchase_price', e.target.value)} /></div>
-        <div className="field"><label>Purchase date</label><input type="date" value={form.purchase_date} onChange={(e) => set('purchase_date', e.target.value)} /></div>
-        <div className="field"><label>Server type</label><input value={form.server_type} onChange={(e) => set('server_type', e.target.value)} /></div>
-        <div className="field"><label>CPU cores</label><input value={form.cpu_cores} onChange={(e) => set('cpu_cores', e.target.value)} /></div>
-        <div className="field"><label>RAM GB</label><input value={form.ram_gb} onChange={(e) => set('ram_gb', e.target.value)} /></div>
-        <div className="field"><label>Disk GB</label><input value={form.disk_gb} onChange={(e) => set('disk_gb', e.target.value)} /></div>
-        <div className="field"><label>Bandwidth</label><input value={form.bandwidth} onChange={(e) => set('bandwidth', e.target.value)} /></div>
+        <div className="field"><label>{t('monthlyCost')}</label><input value={form.monthly_cost} onChange={(e) => set('monthly_cost', e.target.value)} /></div>
+        <div className="field"><label>{t('purchasePrice')}</label><input value={form.purchase_price} onChange={(e) => set('purchase_price', e.target.value)} /></div>
+        <div className="field"><label>{t('purchaseDate')}</label><input type="date" value={form.purchase_date} onChange={(e) => set('purchase_date', e.target.value)} /></div>
+        <div className="field"><label>{t('serverType')}</label><input value={form.server_type} onChange={(e) => set('server_type', e.target.value)} /></div>
+        <div className="field"><label>{t('cpuCores')}</label><input value={form.cpu_cores} onChange={(e) => set('cpu_cores', e.target.value)} /></div>
+        <div className="field"><label>{t('ramGB')}</label><input value={form.ram_gb} onChange={(e) => set('ram_gb', e.target.value)} /></div>
+        <div className="field"><label>{t('diskGB')}</label><input value={form.disk_gb} onChange={(e) => set('disk_gb', e.target.value)} /></div>
+        <div className="field"><label>{t('bandwidth')}</label><input value={form.bandwidth} onChange={(e) => set('bandwidth', e.target.value)} /></div>
         <div className="field"><label>IPv4</label><input value={form.ipv4} onChange={(e) => set('ipv4', e.target.value)} /></div>
         <div className="field"><label>IPv6</label><input value={form.ipv6} onChange={(e) => set('ipv6', e.target.value)} /></div>
-        <div className="field"><label>Panel type</label><input value={form.panel_type} onChange={(e) => set('panel_type', e.target.value)} placeholder="none / cpanel / …" /></div>
-        <div className="field"><label>Panel URL</label><input value={form.panel_url} onChange={(e) => set('panel_url', e.target.value)} /></div>
-        <div className="field"><label>Panel user</label><input value={form.panel_username} onChange={(e) => set('panel_username', e.target.value)} /></div>
+        <div className="field"><label>{t('panelType')}</label><input value={form.panel_type} onChange={(e) => set('panel_type', e.target.value)} placeholder="none / cpanel / …" /></div>
+        <div className="field"><label>{t('panelUrl')}</label><input value={form.panel_url} onChange={(e) => set('panel_url', e.target.value)} /></div>
+        <div className="field"><label>{t('panelUser')}</label><input value={form.panel_username} onChange={(e) => set('panel_username', e.target.value)} /></div>
       </div>
-      <label className="flex gap-2 text-sm mb-2"><input type="checkbox" checked={autoRenewal} onChange={(e) => setAutoRenewal(e.target.checked)} /> Auto renewal date</label>
-      <label className="flex gap-2 text-sm mb-2"><input type="checkbox" checked={probeOn} onChange={(e) => setProbeOn(e.target.checked)} /> HTTP probe</label>
-      <div className="field"><label>Probe URL</label><input value={form.http_probe_url} onChange={(e) => set('http_probe_url', e.target.value)} /></div>
-      <div className="field"><label>Jump host</label><VPSPicker value={form.jump_host_id} onChange={(v) => set('jump_host_id', v)} /></div>
-      <div className="field"><label>SOCKS5 proxy</label><input value={form.socks_proxy} onChange={(e) => set('socks_proxy', e.target.value)} placeholder="127.0.0.1:1080" /></div>
-      <div className="field"><label>SFTP root</label><input value={form.sftp_root} onChange={(e) => set('sftp_root', e.target.value)} placeholder="/var/backups" /></div>
-      <div className="field"><label>Maintenance windows</label>
+      <label className="flex gap-2 text-sm mb-2"><input type="checkbox" checked={autoRenewal} onChange={(e) => setAutoRenewal(e.target.checked)} /> {t('autoRenewal')}</label>
+      <label className="flex gap-2 text-sm mb-2"><input type="checkbox" checked={probeOn} onChange={(e) => setProbeOn(e.target.checked)} /> {t('httpProbe')}</label>
+      <div className="field"><label>{t('probeUrl')}</label><input value={form.http_probe_url} onChange={(e) => set('http_probe_url', e.target.value)} /></div>
+      <div className="field"><label>{t('jumpHost')}</label><VPSPicker value={form.jump_host_id} onChange={(v) => set('jump_host_id', v)} /></div>
+      <div className="field"><label>{t('socksProxy')}</label><input value={form.socks_proxy} onChange={(e) => set('socks_proxy', e.target.value)} placeholder="127.0.0.1:1080" /></div>
+      <div className="field"><label>{t('sftpRoot')}</label><input value={form.sftp_root} onChange={(e) => set('sftp_root', e.target.value)} placeholder="/var/backups" /></div>
+      <div className="field"><label>{t('maintenanceWindows')}</label>
         <MaintenanceWindowsEditor value={form.maintenance_windows} onChange={(v) => set('maintenance_windows', v)} />
       </div>
-      <div className="field"><label>SSH password (encrypted; leave blank to keep)</label>
+      <div className="field"><label>{t('sshPasswordEnc')}</label>
         <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-      <div className="field"><label>Private key PEM (optional)</label>
+      <div className="field"><label>{t('privateKeyPem')}</label>
         <textarea rows={3} value={privateKey} onChange={(e) => setPrivateKey(e.target.value)} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" /></div>
       <div className="grid grid-cols-2 gap-3">
-        <div className="field"><label>Key passphrase</label>
+        <div className="field"><label>{t('keyPassphrase')}</label>
           <input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} /></div>
-        <div className="field"><label>Sudo password</label>
+        <div className="field"><label>{t('sudoPassword')}</label>
           <input type="password" value={sudoPass} onChange={(e) => setSudoPass(e.target.value)} /></div>
       </div>
-      <div className="field"><label>Notes</label><textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={3} /></div>
+      <div className="field"><label>{t('notes')}</label><textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={3} /></div>
       {err && <p className="error">{err}</p>}
-      <button className="btn" type="submit">Save</button>
+      <button className="btn" type="submit">{t('save')}</button>
     </form>
   )
 }
 
 export function VPSNew() {
-  return <Shell><h2 className="text-xl mb-3">Add VPS</h2><VPSForm /></Shell>
+  return <Shell><h2 className="text-xl mb-3">{t('addVPS')}</h2><VPSForm /></Shell>
 }
 
 export function VPSDetail() {
@@ -649,11 +649,11 @@ export function VPSDetail() {
       setScanTick((n) => n + 1)
       q.invalidateQueries({ queryKey: ['vps', id] })
       q.invalidateQueries({ queryKey: ['metrics', id] })
-      setMsg('Scan completed')
+      setMsg(t('scanCompleted'))
     } catch (ex) { setErr((ex as Error).message) }
   }
 
-  if (!vps.data) return <Shell><p className="muted">Loading…</p></Shell>
+  if (!vps.data) return <Shell><p className="muted">{t('loading')}</p></Shell>
   const v = vps.data
   const readOnly = v.op_mode === 'readonly_monitor' || v.op_mode === 'no_changes'
 
@@ -675,28 +675,28 @@ export function VPSDetail() {
           )}
         </div>
         <div className="ml-auto flex flex-wrap gap-2">
-          <button className="btn secondary" onClick={() => test(false)}>Test SSH</button>
-          <button className="btn secondary" onClick={runScan}>Scan</button>
+          <button className="btn secondary" onClick={() => test(false)}>{t('testSSH')}</button>
+          <button className="btn secondary" onClick={runScan}>{t('scan')}</button>
           <button className="btn secondary" disabled={readOnly} onClick={async () => {
             if (!confirm(t('confirmConvertKey'))) return
             try {
               await api(`/api/vps/${id}/convert-key`, { method: 'POST', body: JSON.stringify({ confirm: true }) })
               setMsg('Password replaced with a key')
             } catch (ex) { setErr((ex as Error).message) }
-          }}>Password to key</button>
+          }}>{t('passwordToKey')}</button>
           {id && !readOnly && <DisablePasswordButton id={id} />}
-          <Link className="btn secondary" to={`/vps/${id}/edit`}>Edit</Link>
+          <Link className="btn secondary" to={`/vps/${id}/edit`}>{t('edit')}</Link>
           <button className="btn secondary" disabled={readOnly} onClick={async () => {
             if (!confirm(t('confirmSoftDelete').replace('{name}', v.name))) return
             try {
               await api(`/api/vps/${id}`, { method: 'DELETE' })
               nav('/vps')
             } catch (ex) { setErr((ex as Error).message) }
-          }}>Delete</button>
+          }}>{t('delete')}</button>
         </div>
       </div>
       {readOnly && (
-        <p className="warn text-sm mb-3">op_mode={v.op_mode} — mutations blocked; Test SSH / Scan still allowed.</p>
+        <p className="warn text-sm mb-3">{t('readOnlyDetailWarn').replace('{mode}', v.op_mode)}</p>
       )}
       <div className="grid md:grid-cols-2 gap-3">
         <div className="card">
@@ -733,7 +733,7 @@ export function VPSDetail() {
                 q.invalidateQueries({ queryKey: ['vps', id] })
                 setMsg('Host key cleared')
               } catch (ex) { setErr((ex as Error).message) }
-            }}>Clear host key</button>
+            }}>{t('clearHostKey')}</button>
           )}
           <div className="flex flex-wrap gap-2 mt-2">
             {(['ssh_password', 'ssh_private_key', 'key_passphrase', 'sudo_password'] as const).map((kind) => (
@@ -777,9 +777,9 @@ export function VPSDetail() {
         <div className="card">
           {pendingFP && (
             <div className="mb-3">
-              <p className="mb-2">Confirm new host key fingerprint?</p>
+              <p className="mb-2">{t('confirmNewHostKey')}</p>
               <code className="text-xs break-all block mb-2">{pendingFP}</code>
-              <button className="btn" onClick={confirmHK}>Confirm fingerprint</button>
+              <button className="btn" onClick={confirmHK}>{t('confirmFingerprint')}</button>
             </div>
           )}
           {msg && <pre className="text-xs whitespace-pre-wrap">{msg}</pre>}
@@ -805,15 +805,15 @@ function CredsEditor({ id, onDone, onErr }: { id: string; onDone: (m: string) =>
   const [sudoPass, setSudoPass] = useState('')
   const [open, setOpen] = useState(false)
   if (!open) {
-    return <button className="btn secondary mt-2 ml-2" onClick={() => setOpen(true)}>Update credentials</button>
+    return <button className="btn secondary mt-2 ml-2" onClick={() => setOpen(true)}>{t('updateCredentials')}</button>
   }
   return (
     <div className="mt-3 border-t border-[var(--border)] pt-3">
-      <p className="text-sm mb-2">Update encrypted credentials (blank fields kept)</p>
-      <div className="field"><label>SSH password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
-      <div className="field"><label>Private key</label><textarea rows={3} value={privateKey} onChange={(e) => setPrivateKey(e.target.value)} /></div>
-      <div className="field"><label>Key passphrase</label><input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} /></div>
-      <div className="field"><label>Sudo password</label><input type="password" value={sudoPass} onChange={(e) => setSudoPass(e.target.value)} /></div>
+      <p className="text-sm mb-2">{t('updateCredsHint')}</p>
+      <div className="field"><label>{t('password')}</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></div>
+      <div className="field"><label>{t('privateKeyPem')}</label><textarea rows={3} value={privateKey} onChange={(e) => setPrivateKey(e.target.value)} /></div>
+      <div className="field"><label>{t('keyPassphrase')}</label><input type="password" value={passphrase} onChange={(e) => setPassphrase(e.target.value)} /></div>
+      <div className="field"><label>{t('sudoPassword')}</label><input type="password" value={sudoPass} onChange={(e) => setSudoPass(e.target.value)} /></div>
       <div className="flex gap-2">
         <button className="btn" onClick={async () => {
           try {
@@ -828,10 +828,10 @@ function CredsEditor({ id, onDone, onErr }: { id: string; onDone: (m: string) =>
             })
             setPassword(''); setPrivateKey(''); setPassphrase(''); setSudoPass('')
             setOpen(false)
-            onDone('Credentials updated')
+            onDone(t('credsUpdated'))
           } catch (ex) { onErr((ex as Error).message) }
-        }}>Save credentials</button>
-        <button className="btn secondary" onClick={() => setOpen(false)}>Cancel</button>
+        }}>{t('saveCredentials')}</button>
+        <button className="btn secondary" onClick={() => setOpen(false)}>{t('cancel')}</button>
       </div>
     </div>
   )
@@ -888,6 +888,6 @@ function SFTPGate({ id }: { id: string }) {
 export function VPSEdit() {
   const { id } = useParams()
   const vps = useQuery({ queryKey: ['vps', id], queryFn: () => api<VPS>(`/api/vps/${id}`) })
-  if (!vps.data) return <Shell><p className="muted">Loading…</p></Shell>
-  return <Shell><h2 className="text-xl mb-3">Edit {vps.data.name}</h2><VPSForm initial={vps.data} /></Shell>
+  if (!vps.data) return <Shell><p className="muted">{t('loading')}</p></Shell>
+  return <Shell><h2 className="text-xl mb-3">{t('edit')} {vps.data.name}</h2><VPSForm initial={vps.data} /></Shell>
 }

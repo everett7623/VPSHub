@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, apiUrl } from '../api'
 import type { VPS } from '../api'
+import { t } from '../i18n'
 
 export function SFTPBrowser({ id }: { id: string }) {
   const [path, setPath] = useState('.')
@@ -27,7 +28,7 @@ export function SFTPBrowser({ id }: { id: string }) {
       <h3 className="mb-2">SFTP</h3>
       <div className="flex gap-2 mb-2">
         <input value={path} onChange={(e) => setPath(e.target.value)} />
-        <button className="btn secondary" onClick={() => load()}>List</button>
+        <button className="btn secondary" onClick={() => load()}>{t('sftpList')}</button>
       </div>
       {err && <p className="error text-sm">{err}</p>}
       <ul className="text-sm">
@@ -44,14 +45,14 @@ export function SFTPBrowser({ id }: { id: string }) {
                 setDistPath(p)
                 setText(res.content)
               } catch (ex) { setErr((ex as Error).message) }
-            }}>View</button>}
-            {!e.is_dir && <a href={apiUrl(`/api/vps/${id}/sftp/download?path=${encodeURIComponent(path === '.' ? e.name : `${path}/${e.name}`)}`)}>Download</a>}
+            }}>{t('sftpView')}</button>}
+            {!e.is_dir && <a href={apiUrl(`/api/vps/${id}/sftp/download?path=${encodeURIComponent(path === '.' ? e.name : `${path}/${e.name}`)}`)}>{t('download')}</a>}
           </li>
         ))}
       </ul>
       <div className="mt-2 flex flex-wrap gap-2 items-end">
-        <div className="field !mb-0"><label>Hook script id</label><input value={hookId} onChange={(e) => setHookId(e.target.value)} placeholder="optional" /></div>
-        <label className="text-sm flex gap-1 items-center"><input type="checkbox" checked={deleteAfterHook} onChange={(e) => setDeleteAfterHook(e.target.checked)} />Delete after hook</label>
+        <div className="field !mb-0"><label>{t('sftpHookId')}</label><input value={hookId} onChange={(e) => setHookId(e.target.value)} placeholder="optional" /></div>
+        <label className="text-sm flex gap-1 items-center"><input type="checkbox" checked={deleteAfterHook} onChange={(e) => setDeleteAfterHook(e.target.checked)} />{t('sftpDeleteAfterHook')}</label>
       </div>
       <input className="mt-2" type="file" onChange={async (ev) => {
         const file = ev.target.files?.[0]
@@ -83,11 +84,11 @@ export function SFTPBrowser({ id }: { id: string }) {
               setErr('')
               load()
             } catch (ex) { setErr((ex as Error).message) }
-          }}>Save text</button>
+          }}>{t('sftpSaveText')}</button>
         </div>
       )}
       <div className="mt-3">
-        <p className="text-sm mb-1">Distribute one file under each host sftp_root</p>
+        <p className="text-sm mb-1">{t('sftpDistributeHint')}</p>
         <input className="mb-2" value={distPath} onChange={(e) => setDistPath(e.target.value)} placeholder="source path" />
         <select multiple className="min-h-24 mb-2" value={targets.map(String)} onChange={(e) => setTargets([...e.target.selectedOptions].map((o) => Number(o.value)))}>
           {hosts.filter((h) => String(h.id) !== id).map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
@@ -108,7 +109,7 @@ export function SFTPBrowser({ id }: { id: string }) {
             })
             setDistMsg(`sha256 ${res.sha256}`)
           } catch (ex) { setDistMsg((ex as Error).message) }
-        }}>Distribute</button>
+        }}>{t('sftpDistribute')}</button>
         {distMsg && <p className="muted text-sm mt-1">{distMsg}</p>}
       </div>
     </div>

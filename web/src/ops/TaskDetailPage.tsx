@@ -55,8 +55,8 @@ export function TaskDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode }
   }
   return shell(
     <div>
-      <h2 className="text-xl mb-3">Task {id?.slice(0, 8)}</h2>
-      <p className="mb-1">Status: {task?.status ?? '…'} · {task?.type} · {task?.risk_level}{task?.dry_run ? ` · ${t('dryRun')}` : ''}</p>
+      <h2 className="text-xl mb-3">{t('task')} {id?.slice(0, 8)}</h2>
+      <p className="mb-1">{t('status')}: {task?.status ?? '…'} · {task?.type} · {task?.risk_level}{task?.dry_run ? ` · ${t('dryRun')}` : ''}</p>
       {task && (
         <p className="muted text-sm mb-2">
           concurrency={task.concurrency ?? '—'} · timeout={task.timeout_sec ?? '—'}s · retry_max={task.retry_max ?? 0}
@@ -71,16 +71,16 @@ export function TaskDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode }
         {data?.task.status === 'waiting_approval' && (
           <>
             <button className="btn" onClick={() => { if (!id) return; act(() => decideTask(id, 'approve'), 'approve') }}>{t('approve')}</button>
-            <button className="btn secondary" onClick={() => { if (!id || !confirm('Reject this task?')) return; act(() => decideTask(id, 'reject'), 'reject') }}>{t('reject')}</button>
+            <button className="btn secondary" onClick={() => { if (!id || !confirm(t('confirmRejectTask'))) return; act(() => decideTask(id, 'reject'), 'reject') }}>{t('reject')}</button>
           </>
         )}
         <button className="btn secondary" onClick={() => act(() => api(`/api/tasks/${id}/cancel`, { method: 'POST' }), 'cancel')}>{t('cancel')}</button>
-        <button className="btn secondary" onClick={() => act(() => api(`/api/tasks/${id}/retry-failed`, { method: 'POST' }), 'retry')}>Retry failed</button>
-        <Link className="btn secondary" to={`/audit?q=${encodeURIComponent(id || '')}`}>Audit</Link>
+        <button className="btn secondary" onClick={() => act(() => api(`/api/tasks/${id}/retry-failed`, { method: 'POST' }), 'retry')}>{t('retryFailed')}</button>
+        <Link className="btn secondary" to={`/audit?q=${encodeURIComponent(id || '')}`}>{t('audit')}</Link>
         <button className="btn secondary" onClick={async () => {
           try {
             const res = await fetch(apiUrl(`/api/tasks/${id}/export`), { credentials: 'include' })
-            if (!res.ok) { setErr('export failed'); return }
+            if (!res.ok) { setErr(t('exportFailed')); return }
             const blob = await res.blob()
             const url = URL.createObjectURL(blob)
             const a = document.createElement('a')
@@ -89,14 +89,14 @@ export function TaskDetailPage({ shell }: { shell: (n: ReactNode) => ReactNode }
             a.click()
             URL.revokeObjectURL(url)
           } catch (ex) { setErr((ex as Error).message) }
-        }}>Export</button>
+        }}>{t('export')}</button>
       </div>
       {err && <p className="error text-sm mb-2">{err}</p>}
       {(data?.items ?? []).map((it) => (
         <div className="card mb-3" key={it.id}>
           <p>
             <Link to={`/vps/${it.vps_id}`}>{vpsNames[it.vps_id] || `VPS ${it.vps_id}`}</Link>
-            {' · '}{it.status} · attempt {it.attempt ?? 0}
+            {' · '}{it.status} · {t('attempt')} {it.attempt ?? 0}
           </p>
           {it.error && <p className="error text-sm">{it.error}</p>}
           {it.result && !it.error && <p className="muted text-sm">{it.result}</p>}
